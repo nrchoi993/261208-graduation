@@ -19,11 +19,11 @@ export const FONTS = [
 ];
 
 export const PAPERS = [
-  { key: "petal", title: "꽃길", bottom: 31, hue: "#ac6b61" },
-  { key: "grove", title: "초록 잎", bottom: 29, hue: "#5d7458" },
-  { key: "sky", title: "별빛", bottom: 22, hue: "#4c6389" },
-  { key: "ribbon", title: "푸른 리본", bottom: 20, hue: "#46678b" },
-  { key: "book", title: "새 장", bottom: 24, hue: "#9a663d" },
+  { key: "petal", title: "꽃길", bottom: 31, artSlices: [.20, .66, .40, .29] },
+  { key: "grove", title: "초록 잎", bottom: 29, artSlices: [.23, .34, .40, .42] },
+  { key: "sky", title: "별빛", bottom: 22, artSlices: [.18, 0, .20, 0] },
+  { key: "ribbon", title: "푸른 리본", bottom: 20, artSlices: [.192, .35, .20, .32] },
+  { key: "book", title: "새 장", bottom: 24, artSlices: [.17, .32, .28, .39] },
 ];
 
 export const DEFAULT_FONT = "gowun-batang";
@@ -111,7 +111,7 @@ export function decodeConfig(fragment) {
 
 const META_START = "\n\n〈편지 양식〉\n";
 const META_END = "\n〈/편지 양식〉";
-const META_FIELDS = ["sender", "font", "paper"];
+const META_LABELS = Object.freeze({ sender: "보내는 분", font: "글꼴", paper: "편지지", otherRelationship: "기타 관계" });
 
 export function splitLetter(value) {
   const body = text(value).trimEnd();
@@ -121,42 +121,33 @@ export function splitLetter(value) {
   const metadata = {};
   for (const line of lines) {
     const divider = line.indexOf(": ");
-    const field = FIELD_DEFS.find(({ key, label }) => META_FIELDS.includes(key) && label === line.slice(0, divider));
-    if (divider < 0 || !field || metadata[field.key]) return { body };
-    metadata[field.key] = line.slice(divider + 2).trim();
+    const field = Object.keys(META_LABELS).find((key) => META_LABELS[key] === line.slice(0, divider));
+    if (divider < 0 || !field || Object.hasOwn(metadata, field)) return { body };
+    metadata[field] = line.slice(divider + 2).trim();
   }
   return { body: body.slice(0, start).trimEnd(), ...metadata };
 }
 
-export function formPayload(letter, entries) {
+export function formPayload(letter, entries, otherMode = "literal") {
   const payload = new URLSearchParams();
   const values = {
     ...letter,
     font: FONTS.find(({ key }) => key === letter.font)?.title,
     paper: PAPERS.find(({ key }) => key === letter.paper)?.title,
   };
-  const metadata = FIELD_DEFS.filter(({ key }) => META_FIELDS.includes(key) && !entries[key] && values[key])
-    .map(({ key, label }) => label + ": " + oneLine(values[key]));
+  const useOther = values.relationship === "기타" && values.otherRelationship;
+  if (!useOther) delete values.otherRelationship;
+  const metadata = Object.entries(META_LABELS).filter(([key]) => !entries[key] && values[key])
+    .map(([key, label]) => label + ": " + oneLine(values[key]));
   if (metadata.length) values.body = text(values.body).trimEnd() + META_START + metadata.join("\n") + META_END;
   for (const [key, entry] of Object.entries(entries)) {
     if (values[key]) payload.set(entry, key === "body" ? text(values[key]) : oneLine(values[key]));
   }
+  if (useOther && otherMode === "custom") {
+    payload.set(entries.relationship, "__other_option__");
+    payload.set(entries.relationship + ".other_option_response", oneLine(values.otherRelationship));
+  }
   return payload;
-}
-
-export function googleSubmission(letter, entries) {
-  const payload = formPayload(letter, entries);
-  const prefillBase = FORM_ROOT + "/viewform?usp=pp_url&";
-  const fullPrefill = prefillBase + payload;
-  const canPrefillBody = fullPrefill.length <= 7500;
-  const shortParams = new URLSearchParams(payload);
-  shortParams.delete(entries.body);
-  return {
-    payload,
-    prefillUrl: canPrefillBody ? fullPrefill : prefillBase + shortParams,
-    canPrefillBody,
-    reviewInGoogle: letter.relationship === "기타",
-  };
 }
 
 export function parseTable(source, delimiter = ",") {
@@ -254,6 +245,7 @@ export function lettersFromRows(rows, columns) {
       classroom: oneLine(get("classroom")),
       number: oneLine(get("number")),
       relationship,
+      otherRelationship: oneLine(body.otherRelationship),
       sender: recordedSender || defaultSender,
       body: body.body,
       font: canonicalStyle(get("font").trim() || body.font, FONTS, DEFAULT_FONT),

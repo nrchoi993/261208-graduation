@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko" data-view="parent">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f5ef">
+  <meta name="description" content="중학교 졸업을 앞둔 자녀에게 축하와 응원을 담은 편지를 보내세요.">
+  <title>졸업하는 우리 아이에게</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23263329'/%3E%3Cpath d='M9 15h30v20H9zM9 16l15 12 15-12' fill='none' stroke='%23f9f3e6' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&amp;family=Gowun+Dodum&amp;family=Nanum+Gothic:wght@400;700&amp;family=Nanum+Myeongjo:wght@400;700&amp;display=swap">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <div id="interface">
+    <header class="site-header">
+      <div class="frame header-inner">
+        <button type="button" id="home" class="wordmark" aria-label="졸업하는 우리 아이에게 홈">
+          <span class="brand-mark" aria-hidden="true"></span>
+          졸업하는 우리 아이에게
+        </button>
+      </div>
+    </header>
+
+    <main class="frame parent-view" id="parent-view">
+      <section class="hero" aria-labelledby="parent-title">
+        <div class="hero-copy">
+          <p class="kicker">중학교 졸업 축하 편지</p>
+          <h1 id="parent-title">졸업하는<br class="hero-break"> 우리 아이에게</h1>
+          <p class="hero-description">중학교 3년을 마친 자녀에게<br class="desktop-break"> 축하와 응원의 마음을 전해 주세요.</p>
+          <a class="button primary hero-link" href="#write">편지 쓰기</a>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="paper-stack back"></div>
+          <div class="paper-stack middle"></div>
+          <div class="paper-stack front">
+            <img src="/assets/petal.webp" alt="" fetchpriority="high">
+            <p>졸업하는 우리 아이에게</p>
+            <div class="ink-lines"><i></i><i></i><i></i></div>
+          </div>
+          <span class="wax-seal"><span class="brand-mark"></span></span>
+        </div>
+      </section>
+
+      <details class="notice" open>
+        <summary>학부모님께 드리는 안내</summary>
+        <div class="notice-content">
+          <p>안녕하세요, 학부모님. 어느덧 아이들이 중학교에서의 3년을 마무리하고 새로운 시작을 앞두고 있습니다. 졸업을 맞아 가정에서 보내 주시는 진심 어린 축하와 응원의 말을 편지에 담아 아이에게 전하려 합니다.</p>
+          <p>앞으로 새로운 길을 걸어갈 아이에게 들려주고 싶은 응원, 평소에는 쑥스러워 미처 전하지 못한 말도 좋습니다. 짧은 한두 문장이라도 학부모님의 진심이 담긴 말이면 우리 아이들에게 큰 힘이 될 것입니다.</p>
+          <p>보내 주신 편지는 예쁜 편지지에 인쇄해 졸업을 맞는 자녀에게 개별적으로 전하겠습니다.</p>
+          <p>아이의 졸업을 따뜻한 마음으로 함께 축하해 주셔서 감사합니다.</p>
+          <p>3학년 담임교사 최나래 올림</p>
+        </div>
+      </details>
+
+      <div class="workspace-grid" id="write">
+        <section class="panel editor-panel" aria-labelledby="write-title">
+          <div class="panel-heading">
+            <h2 id="write-title">편지 쓰기</h2>
+            <span class="hint">* 필수 항목</span>
+          </div>
+          <form id="letter-form" autocomplete="off">
+            <div class="student-grid">
+              <label id="student-id-field">학생 학번 <span aria-hidden="true">*</span>
+                <input type="text" name="studentId" inputmode="numeric" maxlength="20" placeholder="예: 30400">
+              </label>
+              <label id="classroom-field" hidden>반 <span aria-hidden="true">*</span>
+                <input type="text" name="classroom" maxlength="20" placeholder="예: 4">
+              </label>
+              <label id="number-field" hidden>번호 <span aria-hidden="true">*</span>
+                <input type="text" name="number" inputmode="numeric" maxlength="12" placeholder="예: 7">
+              </label>
+              <label>학생 이름 <span aria-hidden="true">*</span>
+                <input type="text" name="studentName" maxlength="35" placeholder="학생 이름" required>
+              </label>
+            </div>
+            <label class="relationship-field">학생과의 관계 <span aria-hidden="true">*</span>
+              <select name="relationship" required>
+                <option value="">관계를 선택해 주세요</option>
+              </select>
+            </label>
+            <label class="relationship-field" id="other-relationship-field" hidden>관계 직접 입력 <span aria-hidden="true">*</span>
+              <input type="text" name="otherRelationship" maxlength="50" placeholder="예: 할머니" disabled>
+            </label>
+            <label id="body-field">편지 내용 <span aria-hidden="true">*</span>
+              <textarea name="body" rows="7" maxlength="4000" class="note-paper" required></textarea>
+            </label>
+            <p class="char-count" id="char-count" aria-label="편지 글자 수">0 / 4,000자</p>
+            <label>보내는 분 <span aria-hidden="true">*</span>
+              <input type="text" name="sender" maxlength="60" placeholder="예: 사랑을 담아, 엄마가" required>
+            </label>
+            <div id="parent-styles" class="design-options"></div>
+            <div class="mobile-preview-link">
+              <a href="#parent-preview">인쇄될 모습 미리보기</a>
+            </div>
+            <div class="submit-area">
+              <p class="status" id="form-status" role="status"></p>
+              <div class="actions">
+                <button id="submit-letter" type="submit" class="button primary">편지 제출하기</button>
+                <button id="copy-letter" class="button quiet" type="button">편지 내용 복사</button>
+              </div>
+            </div>
+          </form>
+          <section id="submission-confirmation" class="submission-confirmation" tabindex="-1" aria-labelledby="confirmation-title" hidden>
+            <h3 id="confirmation-title">편지가 제출되었습니다.</h3>
+            <p>학부모님이 보내 주신 편지를 예쁜 편지지에 인쇄해 자녀에게 전하겠습니다. 따뜻한 마음을 전해 주셔서 감사합니다.</p>
+          </section>
+        </section>
+
+        <aside class="panel preview-panel" id="parent-preview" aria-labelledby="parent-preview-title">
+          <div class="panel-heading preview-heading">
+            <div><h2 id="parent-preview-title">미리보기</h2><p class="hint" id="parent-preview-caption"></p></div>
+            <span class="size-tag" id="parent-size-tag" hidden></span>
+          </div>
+          <div class="preview-stage" id="parent-preview-stage"></div>
+          <p class="hint preview-tip" id="parent-preview-tip"></p>
+        </aside>
+      </div>
+    </main>
+
+
+    <footer class="frame site-footer"><span>졸업하는 우리 아이에게</span></footer>
+  </div>
+
+  <div id="measure-root" aria-hidden="true"></div>
+</body>
+</html>

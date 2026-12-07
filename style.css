@@ -245,9 +245,18 @@ input:focus, textarea:focus, select:focus { border-color: #728574; }
 input::placeholder, textarea::placeholder { color: #76786e; opacity: 1; }
 label > input:not([type="checkbox"], [type="radio"], [type="file"]), label > textarea, label > select { margin-top: 5px; }
 textarea { display: block; resize: vertical; min-height: 11em; }
+.note-paper {
+  --note-line: 1.95rem;
+  min-height: 13.7rem;
+  padding: .72rem .85rem;
+  line-height: var(--note-line);
+  background-color: #fffdf6;
+  background-image: repeating-linear-gradient(transparent 0 calc(var(--note-line) - 1px), #e7e0d1 calc(var(--note-line) - 1px) var(--note-line));
+  background-position: left .35rem;
+  background-attachment: local;
+}
 .student-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin-bottom: 15px; }
 .relationship-field { margin-bottom: 15px; }
-.relationship-hint { margin: -9px 0 13px; }
 .char-count { color: var(--muted); font-size: .79rem; text-align: right; margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
 .design-options { border-top: 1px solid #ece8df; margin-top: 21px; padding-top: 18px; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -309,7 +318,9 @@ legend { padding: 0; font-weight: 700; font-size: .91rem; margin-bottom: 7px; }
 .status { color: #3f5a48; font-size: .87rem; line-height: 1.6; }
 .status:empty { display: none; }
 .status[data-error="true"] { color: #9c3935; }
-.text-link { display: inline-block; margin-top: 9px; font-size: .86rem; }
+.submission-confirmation { padding: 20px; border: 1px solid #cedacb; border-radius: 10px; background: #f0f4eb; }
+.submission-confirmation h3 { color: var(--green); font-size: 1.15rem; margin-bottom: 6px; }
+.submission-confirmation p { color: #4c594c; font-size: .96rem; }
 .mobile-preview-link { display: none; }
 
 .preview-panel { position: sticky; top: 14px; }
@@ -353,8 +364,8 @@ legend { padding: 0; font-weight: 700; font-size: .91rem; margin-bottom: 7px; }
 .preview-controls .button { padding: .36rem .61rem; font-size: .83rem; min-height: 34px; }
 .preview-tip { margin-top: 10px; }
 .letter-sheet {
-  width: 210mm;
-  height: 297mm;
+  width: var(--letter-width, 210mm);
+  height: var(--letter-height, 297mm);
   overflow: hidden;
   background: #fff;
   color: #2e332e;
@@ -365,24 +376,24 @@ legend { padding: 0; font-weight: 700; font-size: .91rem; margin-bottom: 7px; }
 }
 .letter-art {
   position: absolute;
-  inset: 5.5mm;
-  width: calc(100% - 11mm);
-  height: calc(100% - 11mm);
-  object-fit: fill;
+  inset: var(--letter-margin, 5.5mm);
+  width: calc(100% - 2 * var(--letter-margin, 5.5mm));
+  height: calc(100% - 2 * var(--letter-margin, 5.5mm));
+  object-fit: contain;
   display: block;
 }
 .letter-text {
   position: absolute;
-  inset: 19% 12% var(--letter-bottom, 25%);
+  inset: var(--letter-top, 19%) 12% var(--letter-bottom, 25%);
   font-family: var(--letter-font, "Noto Serif KR", serif);
   font-weight: 400;
   overflow: hidden;
 }
-.letter-flow { display: flex; flex-direction: column; align-items: stretch; gap: 6mm; }
+.letter-flow { display: flex; flex-direction: column; align-items: stretch; gap: var(--letter-gap, 6mm); }
 .letter-to, .letter-from, .letter-body { margin: 0; overflow-wrap: anywhere; word-break: keep-all; }
-.letter-to { font-size: 18pt; line-height: 1.45; font-weight: 700; }
+.letter-to, .letter-from { font-size: 18pt; line-height: 1.45; font-weight: 700; }
 .letter-body { font-size: var(--letter-body-size, 13.5pt); line-height: 1.88; white-space: pre-wrap; }
-.letter-from { font-size: 13pt; line-height: 1.55; white-space: pre-wrap; text-align: right; }
+.letter-from { white-space: pre-wrap; text-align: right; }
 #measure-root { position: fixed; top: 0; left: -10000px; visibility: hidden; pointer-events: none; }
 #print-root { display: none; }
 
@@ -444,6 +455,7 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--green); 
 .letter-rows > p { padding: 12px 0; }
 .teacher-styles { padding-top: 15px; }
 .teacher-print { margin-top: 13px; }
+.print-paper-option { margin-top: 13px; }
 .teacher-print + .status { margin-top: 8px; }
 
 .settings-dialog {
@@ -517,15 +529,31 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--green); 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
-@page { size: A4 portrait; margin: 0; }
+@page { margin: 0; }
+@page letter-square { size: 132mm 132mm; }
+@page letter-portrait { size: 153mm 204mm; }
+@page letter-tall { size: 144mm 256mm; }
+@page letter-a4 { size: A4 portrait; }
 @media print {
-  html, body { width: 210mm; background: #fff; padding: 0; margin: 0; }
+  html, body { background: #fff; padding: 0; margin: 0; min-width: 0; }
   #interface, #measure-root, .settings-dialog { display: none !important; }
   #print-root { display: block; padding: 0; margin: 0; }
-  #print-root .letter-sheet {
-    height: 296.8mm;
+  .letter-print-page {
     break-inside: avoid;
     break-after: page;
   }
-  #print-root .letter-sheet:last-child { break-after: auto; }
+  .letter-print-page:last-child { break-after: auto; }
+  .letter-print-page[data-layout="square"] { page: letter-square; }
+  .letter-print-page[data-layout="portrait"] { page: letter-portrait; }
+  .letter-print-page[data-layout="tall"] { page: letter-tall; }
+  .letter-print-page[data-layout="a4"] { page: letter-a4; }
+  #print-root .letter-sheet { height: calc(var(--letter-height) - .2mm); }
+  #print-root.print-on-a4 .letter-print-page {
+    page: letter-a4;
+    width: 210mm;
+    height: 296.8mm;
+    display: grid;
+    place-items: center;
+  }
+  .print-on-a4 .letter-print-page:not([data-layout="a4"]) .letter-sheet { outline: .2mm dashed #a39e96; }
 }

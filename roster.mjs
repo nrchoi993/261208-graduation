@@ -40,7 +40,10 @@ export function formatRoster(records) {
   ).join("\n");
 }
 
-export function guardianLabel({ relationship, sender }) {
+export function guardianLabel({ relationship, otherRelationship, sender }) {
+  if (otherRelationship && (!relationship || relationship === "기타" || relationship === otherRelationship)) {
+    return "기타 · " + otherRelationship;
+  }
   if (relationship === "기타" && sender) return "기타 · " + sender;
   return relationship || "관계 미기재";
 }

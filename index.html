@@ -5,23 +5,23 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f8f5ef">
   <meta name="description" content="중학교 졸업을 앞둔 자녀에게 축하와 응원을 담은 편지를 보내세요.">
-  <title>졸업하는 너에게</title>
+  <title>졸업하는 우리 아이에게</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23263329'/%3E%3Cpath d='M9 15h30v20H9zM9 16l15 12 15-12' fill='none' stroke='%23f9f3e6' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&amp;family=Gowun+Dodum&amp;family=Nanum+Gothic:wght@400;700&amp;family=Nanum+Myeongjo:wght@400;700&amp;display=swap">
-  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="/app.mjs"></script>
 </head>
 <body>
   <div id="interface">
     <header class="site-header">
       <div class="frame header-inner">
-        <button type="button" id="home" class="wordmark" aria-label="졸업하는 너에게 홈">
+        <button type="button" id="home" class="wordmark" aria-label="졸업하는 우리 아이에게 홈">
           <span class="brand-mark" aria-hidden="true"></span>
-          졸업하는 너에게
+          졸업하는 우리 아이에게
         </button>
-        <button type="button" id="teacher-toggle" class="button small quiet">교사 모드</button>
+        <button type="button" id="teacher-toggle" class="button small quiet" hidden>교사 모드</button>
       </div>
     </header>
 
@@ -29,7 +29,7 @@
       <section class="hero" aria-labelledby="parent-title">
         <div class="hero-copy">
           <p class="kicker">중학교 졸업 축하 편지</p>
-          <h1 id="parent-title">졸업하는<br class="hero-break"> 너에게</h1>
+          <h1 id="parent-title">졸업하는<br class="hero-break"> 우리 아이에게</h1>
           <p class="hero-description">중학교 3년을 마친 자녀에게<br class="desktop-break"> 축하와 응원의 마음을 전해 주세요.</p>
           <a class="button primary hero-link" href="#write">편지 쓰기</a>
         </div>
@@ -37,22 +37,22 @@
           <div class="paper-stack back"></div>
           <div class="paper-stack middle"></div>
           <div class="paper-stack front">
-            <img src="./assets/petal.webp" alt="" fetchpriority="high">
-            <p>사랑하는 너에게</p>
+            <img src="/assets/petal.webp" alt="" fetchpriority="high">
+            <p>졸업하는 우리 아이에게</p>
             <div class="ink-lines"><i></i><i></i><i></i></div>
           </div>
           <span class="wax-seal"><span class="brand-mark"></span></span>
         </div>
       </section>
 
-      <details class="notice">
+      <details class="notice" open>
         <summary>학부모님께 드리는 안내</summary>
         <div class="notice-content">
-          <p>안녕하세요, 학부모님. 어느덧 아이들이 중학교에서의 3년을 마무리하고 새로운 시작을 앞두고 있습니다. 졸업을 맞아 가정에서 보내 주신 축하와 응원의 말을 편지에 담아 아이에게 전하려 합니다.</p>
-          <p>중학교 생활을 지켜보며 기억에 남은 순간이나 아이가 성장하는 모습이 대견했던 일을 떠올려 보세요. 앞으로 새로운 길을 걸어갈 아이에게 들려주고 싶은 응원, 평소에는 쑥스러워 미처 전하지 못한 말도 좋습니다. 짧은 한두 문장이라도 학부모님의 마음이 담긴 말이면 충분합니다.</p>
-          <p>편지가 자녀에게 잘 전달될 수 있도록 학생 정보를 정확히 적어 주세요. 편지 끝에는 ‘엄마가’, ‘아빠가’, ‘가족 모두가’처럼 아이에게 전하고 싶은 이름을 남겨 주세요. 보내 주신 편지는 예쁜 편지지에 인쇄해 졸업을 맞는 자녀에게 개별적으로 전하겠습니다.</p>
+          <p>안녕하세요, 학부모님. 어느덧 아이들이 중학교에서의 3년을 마무리하고 새로운 시작을 앞두고 있습니다. 졸업을 맞아 가정에서 보내 주시는 진심 어린 축하와 응원의 말을 편지에 담아 아이에게 전하려 합니다.</p>
+          <p>앞으로 새로운 길을 걸어갈 아이에게 들려주고 싶은 응원, 평소에는 쑥스러워 미처 전하지 못한 말도 좋습니다. 짧은 한두 문장이라도 학부모님의 진심이 담긴 말이면 우리 아이들에게 큰 힘이 될 것입니다.</p>
+          <p>보내 주신 편지는 예쁜 편지지에 인쇄해 졸업을 맞는 자녀에게 개별적으로 전하겠습니다.</p>
           <p>아이의 졸업을 따뜻한 마음으로 함께 축하해 주셔서 감사합니다.</p>
-          <p>3학년 담임교사 드림</p>
+          <p>3학년 담임교사 최나래 올림</p>
         </div>
       </details>
 
@@ -65,7 +65,7 @@
           <form id="letter-form" autocomplete="off">
             <div class="student-grid">
               <label id="student-id-field">학생 학번 <span aria-hidden="true">*</span>
-                <input type="text" name="studentId" inputmode="numeric" maxlength="20" placeholder="예: 30407">
+                <input type="text" name="studentId" inputmode="numeric" maxlength="20" placeholder="예: 30400">
               </label>
               <label id="classroom-field" hidden>반 <span aria-hidden="true">*</span>
                 <input type="text" name="classroom" maxlength="20" placeholder="예: 4">
@@ -82,9 +82,11 @@
                 <option value="">관계를 선택해 주세요</option>
               </select>
             </label>
-            <p class="hint relationship-hint" id="other-relationship-hint" hidden>‘기타’를 고르신 경우 Google 설문에서 관계를 확인하거나 구체적으로 적을 수 있습니다.</p>
+            <label class="relationship-field" id="other-relationship-field" hidden>관계 직접 입력 <span aria-hidden="true">*</span>
+              <input type="text" name="otherRelationship" maxlength="50" placeholder="예: 할머니" disabled>
+            </label>
             <label id="body-field">편지 내용 <span aria-hidden="true">*</span>
-              <textarea name="body" rows="7" maxlength="4000" placeholder="졸업을 축하해! 중학교 생활을 지켜보며 마음에 남았던 순간은…" required></textarea>
+              <textarea name="body" rows="7" maxlength="4000" class="note-paper" required></textarea>
             </label>
             <p class="char-count" id="char-count" aria-label="편지 글자 수">0 / 4,000자</p>
             <label>보내는 분 <span aria-hidden="true">*</span>
@@ -100,15 +102,18 @@
                 <button id="submit-letter" type="submit" class="button primary">편지 제출하기</button>
                 <button id="copy-letter" class="button quiet" type="button">편지 내용 복사</button>
               </div>
-              <a class="text-link" id="form-fallback" href="#" target="_blank" rel="noopener noreferrer" hidden>Google 설문에서 직접 작성</a>
             </div>
           </form>
+          <section id="submission-confirmation" class="submission-confirmation" tabindex="-1" aria-labelledby="confirmation-title" hidden>
+            <h3 id="confirmation-title">편지가 제출되었습니다.</h3>
+            <p>학부모님이 보내 주신 편지를 예쁜 편지지에 인쇄해 자녀에게 전하겠습니다. 따뜻한 마음을 전해 주셔서 감사합니다.</p>
+          </section>
         </section>
 
         <aside class="panel preview-panel" id="parent-preview" aria-labelledby="parent-preview-title">
           <div class="panel-heading preview-heading">
             <div><h2 id="parent-preview-title">미리보기</h2><p class="hint" id="parent-preview-caption"></p></div>
-            <span class="size-tag">A4</span>
+            <span class="size-tag" id="parent-size-tag" hidden></span>
           </div>
           <div class="preview-stage" id="parent-preview-stage"></div>
           <p class="hint preview-tip" id="parent-preview-tip"></p>
@@ -116,164 +121,173 @@
       </div>
     </main>
 
-    <main id="teacher-view" class="frame teacher-view" hidden>
-      <div class="teacher-heading">
-        <div>
-          <p class="kicker">교사 모드</p>
-          <h1>졸업 편지 인쇄</h1>
-          <p>학급 명렬에 설문 응답을 대조해 제출한 보호자를 확인하고 편지를 출력하세요.</p>
-        </div>
-        <button class="button quiet" id="settings-open" type="button">설문 · 학부모용 링크</button>
-      </div>
-
-      <div class="teacher-setup">
-        <section class="panel roster-panel" aria-labelledby="roster-title">
-          <h2 id="roster-title">학생 명렬</h2>
-          <p class="hint" id="roster-summary">학번과 이름을 먼저 등록해 주세요.</p>
-          <button type="button" id="roster-open" class="button primary">명렬 등록·수정</button>
-        </section>
-        <section class="panel import-panel" aria-labelledby="import-title">
+    <template id="teacher-dashboard">
+      <main id="teacher-view" class="frame teacher-view" hidden>
+        <div class="teacher-heading">
           <div>
-            <h2 id="import-title">응답 가져오기</h2>
-            <p class="hint">Google 설문의 <b>응답</b> 탭에서 CSV 파일을 내려받아 선택하세요.</p>
-            <p class="hint">가져온 편지는 이 탭에서만 열립니다.</p>
+            <p class="kicker">교사 모드</p>
+            <h1>졸업 편지 인쇄</h1>
+            <p>학급 명렬에 설문 응답을 대조해 제출한 보호자를 확인하고 편지를 출력하세요.</p>
           </div>
-          <div class="actions import-actions">
-            <button class="button quiet" type="button" id="sample-load">예시 편지 보기</button>
-            <label for="csv-file" class="button primary file-button">응답 CSV 선택
-              <input type="file" id="csv-file" accept=".csv,text/csv">
-            </label>
-          </div>
-          <p id="import-status" class="status" role="status"></p>
-          <details id="column-map" class="column-map" hidden>
-            <summary>CSV 문항 연결</summary>
-            <p class="hint">자동으로 연결된 문항을 확인하고, 필요하면 열을 다시 선택하세요.</p>
-            <div id="column-fields" class="column-fields"></div>
-            <button type="button" class="button small primary" id="apply-columns">문항 적용</button>
-          </details>
-        </section>
-      </div>
-
-      <section id="roster-overview" class="panel roster-overview" aria-labelledby="overview-title" hidden>
-        <div class="panel-heading overview-heading">
-          <div><h2 id="overview-title">명렬별 제출 현황</h2><p class="hint" id="roster-data-status"></p></div>
-          <label for="roster-filter" class="sr-only">제출 상태로 보기</label>
-          <select id="roster-filter" aria-label="제출 상태로 보기">
-            <option value="all">모든 학생</option>
-            <option value="submitted">제출</option>
-            <option value="missing">미제출</option>
-            <option value="review">확인 필요</option>
-            <option value="unchecked">응답 미확인</option>
-          </select>
+          <button class="button quiet" id="settings-open" type="button">설문 · 학부모용 링크</button>
         </div>
-        <div id="roster-metrics" class="roster-metrics"></div>
-        <div class="table-scroll">
-          <table class="roster-table">
-            <thead><tr><th scope="col">학번</th><th scope="col">학생 이름</th><th scope="col">상태</th><th scope="col">제출한 보호자</th></tr></thead>
-            <tbody id="roster-rows"></tbody>
-          </table>
-        </div>
-      </section>
 
-      <div class="workspace-grid teacher-grid" hidden id="teacher-workspace">
-        <section class="panel teacher-list" aria-labelledby="letters-title">
-          <div class="panel-heading">
-            <div><h2 id="letters-title">받은 편지</h2><p class="hint" id="letter-totals"></p></div>
-          </div>
-          <label class="sr-only" for="letter-search">학번, 이름 또는 관계 검색</label>
-          <input id="letter-search" type="search" placeholder="학번, 이름 또는 관계 검색">
-          <div class="bulk-bar">
-            <label class="checkbox-line"><input type="checkbox" id="select-visible">목록 전체 선택</label>
-            <div class="actions print-actions">
-              <button class="button small quiet" id="print-selected" type="button" disabled>선택 출력</button>
-              <button class="button small primary" id="print-all" type="button" disabled>모두 출력</button>
-            </div>
-          </div>
-          <div id="letter-rows" class="letter-rows"></div>
-          <section id="teacher-styles" class="teacher-styles" aria-labelledby="teacher-styles-heading">
-            <div class="panel-heading">
-              <h3 id="teacher-styles-heading">현재 편지 양식</h3>
-              <button class="button plain small" id="reset-style" type="button">원래 양식으로</button>
-            </div>
-            <div id="teacher-style-options"></div>
+        <div class="teacher-setup">
+          <section class="panel roster-panel" aria-labelledby="roster-title">
+            <h2 id="roster-title">학생 명렬</h2>
+            <p class="hint" id="roster-summary">학번과 이름을 먼저 등록해 주세요.</p>
+            <button type="button" id="roster-open" class="button primary">명렬 등록·수정</button>
           </section>
-        </section>
-        <aside class="panel preview-panel" aria-labelledby="teacher-preview-title">
-          <div class="panel-heading preview-heading">
-            <div><h2 id="teacher-preview-title">인쇄 미리보기</h2><p class="hint" id="teacher-preview-caption"></p></div>
-            <span class="size-tag">A4</span>
-          </div>
-          <div class="preview-stage" id="teacher-preview-stage"></div>
-          <div class="actions teacher-print">
-            <button class="button primary" id="print-current" type="button">현재 편지 출력 / PDF</button>
-          </div>
-          <p id="print-status" class="status" role="status"></p>
-          <p class="hint preview-tip" id="teacher-preview-tip">인쇄 대화상자에서 A4를 선택하세요. PDF로 저장할 수도 있습니다.</p>
-        </aside>
-      </div>
-    </main>
+          <section class="panel import-panel" aria-labelledby="import-title">
+            <div>
+              <h2 id="import-title">응답 가져오기</h2>
+              <p class="hint">Google 설문의 <b>응답</b> 탭에서 CSV 파일을 내려받아 선택하세요.</p>
+              <p class="hint">가져온 편지는 이 탭에서만 열립니다.</p>
+            </div>
+            <div class="actions import-actions">
+              <button class="button quiet" type="button" id="sample-load">예시 편지 보기</button>
+              <label for="csv-file" class="button primary file-button">응답 CSV 선택
+                <input type="file" id="csv-file" accept=".csv,text/csv">
+              </label>
+            </div>
+            <p id="import-status" class="status" role="status"></p>
+            <details id="column-map" class="column-map" hidden>
+              <summary>CSV 문항 연결</summary>
+              <p class="hint">자동으로 연결된 문항을 확인하고, 필요하면 열을 다시 선택하세요.</p>
+              <div id="column-fields" class="column-fields"></div>
+              <button type="button" class="button small primary" id="apply-columns">문항 적용</button>
+            </details>
+          </section>
+        </div>
 
-    <footer class="frame site-footer"><span>졸업하는 너에게</span></footer>
+        <section id="roster-overview" class="panel roster-overview" aria-labelledby="overview-title" hidden>
+          <div class="panel-heading overview-heading">
+            <div><h2 id="overview-title">명렬별 제출 현황</h2><p class="hint" id="roster-data-status"></p></div>
+            <label for="roster-filter" class="sr-only">제출 상태로 보기</label>
+            <select id="roster-filter" aria-label="제출 상태로 보기">
+              <option value="all">모든 학생</option>
+              <option value="submitted">제출</option>
+              <option value="missing">미제출</option>
+              <option value="review">확인 필요</option>
+              <option value="unchecked">응답 미확인</option>
+            </select>
+          </div>
+          <div id="roster-metrics" class="roster-metrics"></div>
+          <div class="table-scroll">
+            <table class="roster-table">
+              <thead><tr><th scope="col">학번</th><th scope="col">학생 이름</th><th scope="col">상태</th><th scope="col">제출한 보호자</th></tr></thead>
+              <tbody id="roster-rows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="workspace-grid teacher-grid" hidden id="teacher-workspace">
+          <section class="panel teacher-list" aria-labelledby="letters-title">
+            <div class="panel-heading">
+              <div><h2 id="letters-title">받은 편지</h2><p class="hint" id="letter-totals"></p></div>
+            </div>
+            <label class="sr-only" for="letter-search">학번, 이름 또는 관계 검색</label>
+            <input id="letter-search" type="search" placeholder="학번, 이름 또는 관계 검색">
+            <div class="bulk-bar">
+              <label class="checkbox-line"><input type="checkbox" id="select-visible">목록 전체 선택</label>
+              <div class="actions print-actions">
+                <button class="button small quiet" id="print-selected" type="button" disabled>선택 출력</button>
+                <button class="button small primary" id="print-all" type="button" disabled>모두 출력</button>
+              </div>
+            </div>
+            <div id="letter-rows" class="letter-rows"></div>
+            <section id="teacher-styles" class="teacher-styles" aria-labelledby="teacher-styles-heading">
+              <div class="panel-heading">
+                <h3 id="teacher-styles-heading">현재 편지 양식</h3>
+                <button class="button plain small" id="reset-style" type="button">원래 양식으로</button>
+              </div>
+              <div id="teacher-style-options"></div>
+            </section>
+          </section>
+          <aside class="panel preview-panel" aria-labelledby="teacher-preview-title">
+            <div class="panel-heading preview-heading">
+              <div><h2 id="teacher-preview-title">인쇄 미리보기</h2><p class="hint" id="teacher-preview-caption"></p></div>
+              <span class="size-tag" id="teacher-size-tag" hidden></span>
+            </div>
+            <div class="preview-stage" id="teacher-preview-stage"></div>
+            <label class="print-paper-option">출력 용지
+              <select id="print-paper">
+                <option value="letter">편지지 크기 그대로</option>
+                <option value="a4">A4에 배치</option>
+              </select>
+            </label>
+            <div class="actions teacher-print">
+              <button class="button primary" id="print-current" type="button">현재 편지 출력 / PDF</button>
+            </div>
+            <p id="print-status" class="status" role="status"></p>
+            <p class="hint preview-tip" id="teacher-preview-tip">편지지 크기 그대로 PDF로 저장하거나 A4에 배치해 출력할 수 있습니다.</p>
+          </aside>
+        </div>
+      </main>
+    </template>
+
+    <footer class="frame site-footer"><span>졸업하는 우리 아이에게</span></footer>
   </div>
 
-  <dialog id="settings" class="settings-dialog" aria-labelledby="settings-title">
-    <div class="settings-inner">
-      <div class="panel-heading">
-        <h2 id="settings-title">Google 설문 연결</h2>
-        <button type="button" id="settings-close" class="button small quiet">닫기</button>
+  <template id="teacher-tools">
+    <dialog id="settings" class="settings-dialog" aria-labelledby="settings-title">
+      <div class="settings-inner">
+        <div class="panel-heading">
+          <h2 id="settings-title">Google 설문 연결</h2>
+          <button type="button" id="settings-close" class="button small quiet">닫기</button>
+        </div>
+        <p class="hint">학번, 이름, 관계, 내용 문항에 연결되어 있습니다. <a target="_blank" rel="noopener noreferrer" id="settings-form-link" href="#">원본 설문 열기</a></p>
+        <section id="share-settings" class="share-settings">
+          <h3>학부모용 작성 링크</h3>
+          <p class="hint">배포 주소에서 이 링크를 복사해 학부모님께 보내세요.</p>
+          <label for="parent-url" class="sr-only">학부모용 작성 링크</label>
+          <div class="input-actions">
+            <input type="url" id="parent-url" readonly>
+            <button class="button quiet" type="button" id="copy-parent-url">링크 복사</button>
+          </div>
+        </section>
+        <details class="setup-details">
+          <summary>설문 문항이 바뀌었을 때 연결 수정</summary>
+          <p class="hint">원본 설문의 <b>양식 미리 작성</b>에서 아래 예시 답을 입력해 링크를 만들 수 있습니다. 관계처럼 선택형인 문항은 실제 선택지로 링크를 만든 다음 번호를 확인하세요.</p>
+          <div id="marker-list" class="marker-list"></div>
+          <label for="prefill-url">미리 채운 링크</label>
+          <div class="input-actions">
+            <input id="prefill-url" type="url" placeholder="https://docs.google.com/forms/…">
+            <button type="button" id="prefill-read" class="button quiet">문항 읽기</button>
+          </div>
+          <datalist id="discovered-entries"></datalist>
+          <ul id="entry-examples" class="entry-examples" hidden></ul>
+          <div id="entry-fields" class="column-fields"></div>
+          <p class="hint">학번, 이름, 관계, 내용에 설문 문항 번호를 연결합니다. 보내는 분, 편지지, 글꼴은 전용 문항이 없으면 내용 끝에 저장됩니다.</p>
+          <div class="actions">
+            <button id="save-config" type="button" class="button primary">연결 저장</button>
+            <button id="clear-config" type="button" class="button quiet">기본 연결 복원</button>
+          </div>
+        </details>
+        <p class="status" id="settings-status" role="status"></p>
       </div>
-      <p class="hint">학번, 이름, 관계, 내용 문항에 연결되어 있습니다. <a target="_blank" rel="noopener noreferrer" id="settings-form-link" href="#">원본 설문 열기</a></p>
-      <section id="share-settings" class="share-settings">
-        <h3>학부모용 작성 링크</h3>
-        <p class="hint">배포 주소에서 이 링크를 복사해 학부모님께 보내세요.</p>
-        <label for="parent-url" class="sr-only">학부모용 작성 링크</label>
-        <div class="input-actions">
-          <input type="url" id="parent-url" readonly>
-          <button class="button quiet" type="button" id="copy-parent-url">링크 복사</button>
+    </dialog>
+
+    <dialog id="roster-dialog" class="settings-dialog" aria-labelledby="roster-dialog-title">
+      <div class="settings-inner">
+        <div class="panel-heading">
+          <h2 id="roster-dialog-title">학생 명렬 등록·수정</h2>
+          <button type="button" id="roster-close" class="button small quiet">닫기</button>
         </div>
-      </section>
-      <details class="setup-details">
-        <summary>설문 문항이 바뀌었을 때 연결 수정</summary>
-        <p class="hint">원본 설문의 <b>양식 미리 작성</b>에서 아래 예시 답을 입력해 링크를 만들 수 있습니다. 관계처럼 선택형인 문항은 실제 선택지로 링크를 만든 다음 번호를 확인하세요.</p>
-        <div id="marker-list" class="marker-list"></div>
-        <label for="prefill-url">미리 채운 링크</label>
-        <div class="input-actions">
-          <input id="prefill-url" type="url" placeholder="https://docs.google.com/forms/…">
-          <button type="button" id="prefill-read" class="button quiet">문항 읽기</button>
-        </div>
-        <datalist id="discovered-entries"></datalist>
-        <ul id="entry-examples" class="entry-examples" hidden></ul>
-        <div id="entry-fields" class="column-fields"></div>
-        <p class="hint">학번, 이름, 관계, 내용에 설문 문항 번호를 연결합니다. 보내는 분, 편지지, 글꼴은 전용 문항이 없으면 내용 끝에 저장됩니다.</p>
+        <p class="hint">학번과 이름을 한 줄에 한 명씩 적거나, 엑셀에서 두 열을 복사해 붙여 넣으세요. 명렬은 이 브라우저에 저장됩니다.</p>
+        <label for="roster-input" class="roster-input-label">학번과 이름</label>
+        <textarea id="roster-input" rows="8" autocomplete="off" spellcheck="false" placeholder="30400, 예시학생&#10;30401, 예시학생"></textarea>
+        <p id="roster-form-status" class="status" role="status"></p>
         <div class="actions">
-          <button id="save-config" type="button" class="button primary">연결 저장</button>
-          <button id="clear-config" type="button" class="button quiet">기본 연결 복원</button>
+          <button type="button" id="roster-save" class="button primary">명렬 저장</button>
+          <label for="roster-file" class="button quiet file-button">명렬 CSV 읽기
+            <input type="file" id="roster-file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain">
+          </label>
         </div>
-      </details>
-      <p class="status" id="settings-status" role="status"></p>
-    </div>
-  </dialog>
-
-  <dialog id="roster-dialog" class="settings-dialog" aria-labelledby="roster-dialog-title">
-    <div class="settings-inner">
-      <div class="panel-heading">
-        <h2 id="roster-dialog-title">학생 명렬 등록·수정</h2>
-        <button type="button" id="roster-close" class="button small quiet">닫기</button>
       </div>
-      <p class="hint">학번과 이름을 한 줄에 한 명씩 적거나, 엑셀에서 두 열을 복사해 붙여 넣으세요. 명렬은 이 브라우저에 저장됩니다.</p>
-      <label for="roster-input" class="roster-input-label">학번과 이름</label>
-      <textarea id="roster-input" rows="8" autocomplete="off" spellcheck="false" placeholder="30401, 예시학생&#10;30402, 예시학생"></textarea>
-      <p id="roster-form-status" class="status" role="status"></p>
-      <div class="actions">
-        <button type="button" id="roster-save" class="button primary">명렬 저장</button>
-        <label for="roster-file" class="button quiet file-button">명렬 CSV 읽기
-          <input type="file" id="roster-file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain">
-        </label>
-      </div>
-    </div>
-  </dialog>
-
+    </dialog>
+    <div id="print-root" aria-hidden="true"></div>
+  </template>
   <div id="measure-root" aria-hidden="true"></div>
-  <div id="print-root" aria-hidden="true"></div>
 </body>
 </html>

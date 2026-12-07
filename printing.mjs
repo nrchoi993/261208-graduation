@@ -1,8 +1,9 @@
 import { DEFAULT_FONT, DEFAULT_PAPER, FONTS, PAPERS } from "./model.mjs";
-import { paperArt } from "./assets.mjs";
+import { LETTER_LAYOUTS, chooseLetterFormat, textInsets, artworkFor } from "./letter-layout.mjs";
 
 const MAX_BODY_PT = 16;
 const MIN_BODY_PT = 11.5;
+const A4 = LETTER_LAYOUTS.at(-1);
 
 const make = (tag, className, value) => {
   const element = document.createElement(tag);
@@ -26,26 +27,32 @@ async function loadFont(font, text) {
   const glyphs = [...new Set([...text])].join("") || "졸업을 축하해";
   const loads = [
     document.fonts.load('400 18px "' + font.family + '"', glyphs),
+    document.fonts.load('700 18px "' + font.family + '"', glyphs),
     document.fonts.load('400 18px ' + fallbackFont(font).split(",")[0], glyphs),
   ];
-  try {
-    const [faces] = await Promise.all(loads);
-    return faces.length > 0;
-  } catch {
-    return false;
-  }
+  const [regular, bold] = await Promise.allSettled(loads);
+  return regular.status === "fulfilled" && regular.value.length > 0 && bold.status === "fulfilled";
 }
 
-function makeSheet({ font, paper, bodyPt }, withArt) {
+function applySheetSize(sheet, paper, layout, bodyPt) {
+  const { top, bottom } = textInsets(paper, layout);
+  const dimensions = {
+    width: layout.width, height: layout.height, margin: layout.margin,
+    gap: layout.gap, top, bottom,
+  };
+  for (const [name, value] of Object.entries(dimensions)) sheet.style.setProperty("--letter-" + name, value + "mm");
+  sheet.style.setProperty("--letter-body-size", bodyPt + "pt");
+}
+
+function makeSheet({ font, paper, layout, bodyPt, artUrl }) {
   const sheet = make("article", "letter-sheet");
   sheet.style.setProperty("--letter-font", '"' + font.family + '", ' + fallbackFont(font));
-  sheet.style.setProperty("--letter-bottom", paper.bottom + "%");
-  sheet.style.setProperty("--letter-body-size", bodyPt + "pt");
+  applySheetSize(sheet, paper, layout, bodyPt);
 
-  if (withArt) {
+  if (artUrl) {
     const image = make("img", "letter-art");
     image.alt = "";
-    image.src = paperArt(paper.key);
+    image.src = artUrl;
     sheet.append(image);
   }
 
@@ -127,35 +134,46 @@ export function chooseBodySize(fitsAtSize) {
 }
 
 export async function planLetter(letter, measureRoot) {
-  const format = { ...formatSpec(letter), bodyPt: MAX_BODY_PT };
-  const to = letter.studentName ? letter.studentName + "에게" : "사랑하는 너에게";
+  const format = { ...formatSpec(letter), layout: A4, bodyPt: MAX_BODY_PT };
+  const to = letter.studentName ? letter.studentName + "에게" : "졸업하는 우리 아이에게";
   const from = letter.sender;
   const fontLoaded = await loadFont(format.font, to + letter.body + from);
-  const measure = makeSheet(format, false);
+  const measure = makeSheet(format);
   measureRoot.replaceChildren(measure.sheet);
 
   const fits = (page) => {
     fillSheet(measure, page);
     return measure.flow.getBoundingClientRect().height + 2 <= measure.text.clientHeight;
   };
+  let pages;
   try {
     const page = { to, from, body: letter.body };
-    const setSize = (size) => measure.sheet.style.setProperty("--letter-body-size", size + "pt");
-    format.bodyPt = chooseBodySize((size) => {
-      setSize(size);
+    const fitsAtSize = (layout, size) => {
+      applySheetSize(measure.sheet, format.paper, layout, size);
       return fits(page);
-    });
-    setSize(format.bodyPt);
-    return { format, fontLoaded, pages: partitionLetter(page, fits) };
+    };
+    format.layout = chooseLetterFormat(fitsAtSize);
+    format.bodyPt = chooseBodySize((size) => fitsAtSize(format.layout, size));
+    applySheetSize(measure.sheet, format.paper, format.layout, format.bodyPt);
+    pages = partitionLetter(page, fits);
   } finally {
     measureRoot.replaceChildren();
   }
+  format.artUrl = await artworkFor(format.paper, format.layout);
+  return { format, fontLoaded, pages };
 }
 
 export function renderSheet(format, page) {
-  const nodes = makeSheet(format, true);
+  const nodes = makeSheet(format);
   fillSheet(nodes, page);
   return nodes.sheet;
+}
+
+export function renderPrintPage(format, page) {
+  const wrapper = make("div", "letter-print-page");
+  wrapper.dataset.layout = format.layout.key;
+  wrapper.append(renderSheet(format, page));
+  return wrapper;
 }
 
 export class SheetPreview {
@@ -199,6 +217,8 @@ export class SheetPreview {
   }
 
   render() {
+    const { width, height } = this.layout.format.layout;
+    this.pageFrame.style.aspectRatio = width + " / " + height;
     this.pageFrame.replaceChildren(renderSheet(this.layout.format, this.layout.pages[this.index]));
     this.scalePage();
     this.controls.hidden = this.layout.pages.length < 2;

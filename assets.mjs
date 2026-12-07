@@ -1,3 +1,4 @@
 export function paperArt(key, thumbnail = false) {
-  return "./assets/" + key + (thumbnail ? "-thumb" : "") + ".webp";
+  const path = "./assets/" + key + (thumbnail ? "-thumb" : "") + ".webp";
+  return new URL(path, import.meta.url).href;
 }
