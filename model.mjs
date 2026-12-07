@@ -1,0 +1,263 @@
+export const FORM_ID = "1FAIpQLSd3fcYg0hRSAqO0j3KJF4TiPs_Dn-XOLRWiW0EjGBNG8Igr_Q";
+export const FORM_ROOT = "https://docs.google.com/forms/d/e/" + FORM_ID;
+export const FORM_URL = FORM_ROOT + "/viewform?usp=header";
+export const DEFAULT_ENTRIES = Object.freeze({
+  studentId: "entry.966642404",
+  studentName: "entry.804461936",
+  relationship: "entry.206256869",
+  body: "entry.1667597083",
+});
+export const RELATIONSHIPS = ["엄마", "아빠", "함께 (엄마+아빠)", "기타"];
+
+export const FONTS = [
+  { key: "noto-sans", title: "Noto Sans KR", family: "Noto Sans KR", group: "sans" },
+  { key: "gowun-dodum", title: "고운돋움", family: "Gowun Dodum", group: "sans" },
+  { key: "nanum-gothic", title: "나눔고딕", family: "Nanum Gothic", group: "sans" },
+  { key: "gowun-batang", title: "고운바탕", family: "Gowun Batang", group: "serif" },
+  { key: "noto-serif", title: "Noto Serif KR", family: "Noto Serif KR", group: "serif" },
+  { key: "nanum-myeongjo", title: "나눔명조", family: "Nanum Myeongjo", group: "serif" },
+];
+
+export const PAPERS = [
+  { key: "petal", title: "꽃길", bottom: 31, hue: "#ac6b61" },
+  { key: "grove", title: "초록 잎", bottom: 29, hue: "#5d7458" },
+  { key: "sky", title: "별빛", bottom: 22, hue: "#4c6389" },
+  { key: "ribbon", title: "푸른 리본", bottom: 20, hue: "#46678b" },
+  { key: "book", title: "새 장", bottom: 24, hue: "#9a663d" },
+];
+
+export const DEFAULT_FONT = "gowun-batang";
+export const DEFAULT_PAPER = "petal";
+
+export const FIELD_DEFS = [
+  { key: "studentId", label: "학생 학번", marker: "연결학번", aliases: ["학생학번", "학번", "학생번호", "학년반번호", "학급번호"] },
+  { key: "classroom", label: "반", marker: "연결반", aliases: ["반", "학급", "학생반", "학년반"] },
+  { key: "number", label: "번호", marker: "연결번호", aliases: ["번호", "출석번호", "학생출석번호"] },
+  { key: "studentName", label: "학생 이름", marker: "연결이름", aliases: ["학생이름", "학생성명", "이름", "성명", "학생명", "자녀이름", "자녀성명"] },
+  { key: "relationship", label: "관계", marker: "연결관계", aliases: ["관계", "보호자관계", "학생과관계", "학생과의관계", "자녀와의관계", "학생과의관계선택"] },
+  { key: "sender", label: "보내는 분", marker: "연결보내는분", aliases: ["보내는분", "편지보내는분", "보낸사람", "발신인", "서명", "보내는사람"] },
+  { key: "body", label: "편지 내용", marker: "연결편지", aliases: ["편지내용", "편지본문", "편지", "졸업편지", "졸업을축하하는편지", "축하메시지", "메시지", "내용", "본문"] },
+  { key: "font", label: "글꼴", marker: "연결글꼴", aliases: ["글꼴", "폰트", "서체", "선택한글꼴"] },
+  { key: "paper", label: "편지지", marker: "연결편지지", aliases: ["편지지", "편지지양식", "편지지디자인", "편지지선택", "선택한편지지"] },
+];
+
+const entryPattern = /^entry\.\d{1,15}$/u;
+const normalizeKey = (value) => String(value ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const text = (value) => String(value ?? "").replace(/\r\n?/g, "\n");
+const oneLine = (value) => text(value).replace(/[\n\t]+/g, " ").trim();
+
+export function canonicalStyle(raw, options, fallback) {
+  const token = normalizeKey(raw);
+  const selected = options.find(({ key, title, family }) =>
+    token && [key, title, family].some((value) => normalizeKey(value) === token)
+  );
+  return selected?.key ?? fallback;
+}
+
+export function normalizeConfig(raw) {
+  const entries = {};
+  const used = new Set();
+  for (const field of FIELD_DEFS) {
+    const entry = String(raw?.[field.key] ?? "").trim().replace(/^(\d+)$/u, "entry.$1");
+    if (!entryPattern.test(entry)) continue;
+    if (used.has(entry)) return null;
+    entries[field.key] = entry;
+    used.add(entry);
+  }
+  return entries.studentId && entries.studentName && entries.relationship && entries.body ? entries : null;
+}
+
+export function readPrefill(rawUrl) {
+  let url;
+  try {
+    url = new URL(rawUrl.trim());
+  } catch {
+    throw new Error("Google 설문의 미리 채운 링크 전체를 붙여 넣어 주세요.");
+  }
+  const path = url.pathname.replace(/^\/forms\/u\/\d+\//u, "/forms/");
+  if (url.origin !== "https://docs.google.com" || path !== new URL(FORM_ROOT + "/viewform").pathname) {
+    throw new Error("현재 연결하려는 설문에서 만든 미리 채운 링크를 입력해 주세요.");
+  }
+  const pairs = [...new Map([...url.searchParams].filter(([key]) => entryPattern.test(key)))];
+  if (!pairs.length) {
+    throw new Error("링크에 문항 번호가 없습니다. 미리 채우기 화면에서 예시 답을 입력한 뒤 링크를 만들어 주세요.");
+  }
+  const proposed = {};
+  const values = pairs.map(([, value]) => normalizeKey(value));
+  FIELD_DEFS.forEach((field) => {
+    const match = values.indexOf(normalizeKey(field.marker));
+    if (match !== -1) proposed[field.key] = pairs[match][0];
+  });
+  if (!proposed.relationship && pairs.some(([id, value]) =>
+    id === DEFAULT_ENTRIES.relationship && RELATIONSHIPS.includes(value))) {
+    proposed.relationship = DEFAULT_ENTRIES.relationship;
+  }
+  return { pairs, proposed };
+}
+
+export function encodeConfig(config) {
+  return btoa(JSON.stringify(config)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
+}
+
+export function decodeConfig(fragment) {
+  if (!fragment.startsWith("#form=") || fragment.length > 1500) return null;
+  try {
+    const value = fragment.slice(6).replaceAll("-", "+").replaceAll("_", "/");
+    return normalizeConfig(JSON.parse(atob(value)));
+  } catch {
+    return null;
+  }
+}
+
+const META_START = "\n\n〈편지 양식〉\n";
+const META_END = "\n〈/편지 양식〉";
+const META_FIELDS = ["sender", "font", "paper"];
+
+export function splitLetter(value) {
+  const body = text(value).trimEnd();
+  const start = body.lastIndexOf(META_START);
+  if (start === -1 || !body.endsWith(META_END)) return { body };
+  const lines = body.slice(start + META_START.length, -META_END.length).split("\n");
+  const metadata = {};
+  for (const line of lines) {
+    const divider = line.indexOf(": ");
+    const field = FIELD_DEFS.find(({ key, label }) => META_FIELDS.includes(key) && label === line.slice(0, divider));
+    if (divider < 0 || !field || metadata[field.key]) return { body };
+    metadata[field.key] = line.slice(divider + 2).trim();
+  }
+  return { body: body.slice(0, start).trimEnd(), ...metadata };
+}
+
+export function formPayload(letter, entries) {
+  const payload = new URLSearchParams();
+  const values = {
+    ...letter,
+    font: FONTS.find(({ key }) => key === letter.font)?.title,
+    paper: PAPERS.find(({ key }) => key === letter.paper)?.title,
+  };
+  const metadata = FIELD_DEFS.filter(({ key }) => META_FIELDS.includes(key) && !entries[key] && values[key])
+    .map(({ key, label }) => label + ": " + oneLine(values[key]));
+  if (metadata.length) values.body = text(values.body).trimEnd() + META_START + metadata.join("\n") + META_END;
+  for (const [key, entry] of Object.entries(entries)) {
+    if (values[key]) payload.set(entry, key === "body" ? text(values[key]) : oneLine(values[key]));
+  }
+  return payload;
+}
+
+export function googleSubmission(letter, entries) {
+  const payload = formPayload(letter, entries);
+  const prefillBase = FORM_ROOT + "/viewform?usp=pp_url&";
+  const fullPrefill = prefillBase + payload;
+  const canPrefillBody = fullPrefill.length <= 7500;
+  const shortParams = new URLSearchParams(payload);
+  shortParams.delete(entries.body);
+  return {
+    payload,
+    prefillUrl: canPrefillBody ? fullPrefill : prefillBase + shortParams,
+    canPrefillBody,
+    reviewInGoogle: letter.relationship === "기타",
+  };
+}
+
+export function parseTable(source, delimiter = ",") {
+  const input = source.replace(/^\uFEFF/u, "");
+  const output = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+  const pushRow = () => {
+    row.push(cell);
+    if (row.some((value) => value.trim())) output.push(row);
+    row = [];
+    cell = "";
+  };
+
+  for (let index = 0; index < input.length; index += 1) {
+    const ch = input[index];
+    if (quoted) {
+      if (ch === '"' && input[index + 1] === '"') {
+        cell += '"';
+        index += 1;
+      } else if (ch === '"') {
+        quoted = false;
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"' && cell === "") {
+      quoted = true;
+    } else if (ch === delimiter) {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && input[index + 1] === "\n") index += 1;
+      pushRow();
+    } else {
+      cell += ch;
+    }
+  }
+  if (quoted) throw new Error("닫히지 않은 따옴표가 있습니다. 파일 내용이나 붙여넣은 표를 확인해 주세요.");
+  if (cell || row.length) pushRow();
+  return output;
+}
+
+export function parseCsv(source) {
+  const output = parseTable(source);
+  if (!output.length) throw new Error("제목 행이 있는 Google 설문 응답 CSV를 선택해 주세요.");
+  return { headers: output[0].map((value) => value.trim()), rows: output.slice(1) };
+}
+
+export function guessColumns(headers) {
+  const normalized = headers.map(normalizeKey);
+  const used = new Set();
+  const columns = {};
+
+  for (const field of FIELD_DEFS) {
+    const exact = normalized.findIndex((value, index) => !used.has(index) && field.aliases.includes(value));
+    if (exact !== -1) {
+      columns[field.key] = exact;
+      used.add(exact);
+    }
+  }
+
+  for (const field of FIELD_DEFS) {
+    if (columns[field.key] !== undefined) continue;
+    const partial = normalized.findIndex((value, index) =>
+      !used.has(index) && field.aliases.some((alias) => alias.length >= 3 && value.includes(alias))
+    );
+    if (partial !== -1) {
+      columns[field.key] = partial;
+      used.add(partial);
+    }
+  }
+  return columns;
+}
+
+const DEFAULT_SIGNATURES = Object.freeze({
+  엄마: "엄마가",
+  아빠: "아빠가",
+  "함께 (엄마+아빠)": "엄마와 아빠가",
+});
+
+export function lettersFromRows(rows, columns) {
+  return rows.flatMap((row, index) => {
+    const get = (field) => row[columns[field]] ?? "";
+    const body = splitLetter(get("body"));
+    const studentName = oneLine(get("studentName"));
+    if (!studentName || !body.body.trim()) return [];
+    const relationship = oneLine(get("relationship"));
+    const recordedSender = oneLine(get("sender")) || oneLine(body.sender);
+    const defaultSender = Object.hasOwn(DEFAULT_SIGNATURES, relationship) ? DEFAULT_SIGNATURES[relationship] : "";
+    return [{
+      key: String(index),
+      studentName,
+      studentId: oneLine(get("studentId")),
+      classroom: oneLine(get("classroom")),
+      number: oneLine(get("number")),
+      relationship,
+      sender: recordedSender || defaultSender,
+      body: body.body,
+      font: canonicalStyle(get("font").trim() || body.font, FONTS, DEFAULT_FONT),
+      paper: canonicalStyle(get("paper").trim() || body.paper, PAPERS, DEFAULT_PAPER),
+    }];
+  });
+}
