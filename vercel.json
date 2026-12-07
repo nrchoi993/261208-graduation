@@ -2,7 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "trailingSlash": false,
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/complete", "destination": "/parent" }
+  ],
   "functions": {
-    "api/submit.mjs": { "maxDuration": 30 }
+    "api/submit.mjs": { "maxDuration": 30 },
+    "api/teacher.mjs": { "maxDuration": 30 }
   }
 }

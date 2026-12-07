@@ -93,11 +93,10 @@ const rosterKey = "graduation-letter-roster-v1";
 const rosterDialog = byId("roster-dialog");
 const rosterStates = { submitted: "제출", missing: "미제출", review: "확인 필요", unchecked: "응답 미확인" };
 let roster = [];
-try {
-  roster = parseRoster(localStorage.getItem(rosterKey) || "");
-} catch {
-  // A private browser session or invalid saved text can start with an empty roster.
-}
+let rosterRevision = 0;
+let editRosterRevision = 0;
+let authGeneration = 0;
+let cloudGeneration = 0;
 let importedCsv;
 let responseSource;
 let responseRead = 0;
@@ -174,17 +173,18 @@ function renderRosterRows() {
 }
 
 function refreshRoster() {
-  const ready = responseSource?.kind === "csv" && responseSource.hasStudentIds;
+  const cloud = responseSource?.kind === "cloud";
+  const ready = cloud || (responseSource?.kind === "csv" && responseSource.hasStudentIds);
   rosterReport = matchRoster(roster, ready ? letters : [], ready);
   byId("roster-overview").hidden = !roster.length;
   byId("roster-summary").textContent = roster.length
-    ? roster.length + "명 등록 · 이 브라우저에서 확인 가능"
+    ? roster.length + "명 등록 · 기기 간 공유"
     : "학번과 이름을 먼저 등록해 주세요.";
   if (!roster.length) return;
-  byId("roster-data-status").textContent = ready
-    ? "불러온 응답 CSV 기준 · " + responseSource.fileName
-    : responseSource?.kind === "csv" ? "응답 CSV의 학번 열을 연결하면 제출 현황을 확인할 수 있습니다."
-      : "응답 CSV를 불러오면 제출 여부를 확인할 수 있습니다.";
+  byId("roster-data-status").textContent = cloud ? "웹앱에 접수된 편지 기준"
+    : ready ? "불러온 응답 CSV 기준 · " + responseSource.fileName
+      : responseSource?.kind === "csv" ? "응답 CSV의 학번 열을 연결하면 제출 현황을 확인할 수 있습니다."
+        : "받은 편지를 불러오면 제출 여부를 확인할 수 있습니다.";
   const { counts, unmatchedKeys } = rosterReport;
   const metrics = ready
     ? [["등록", roster.length + "명"], ["제출", counts.submitted + "명"], ["미제출", counts.missing + "명"],
@@ -201,6 +201,7 @@ function refreshRoster() {
 on("roster-filter", "change", renderRosterRows);
 on("roster-open", "click", () => {
   rosterRead += 1;
+  editRosterRevision = rosterRevision;
   byId("roster-input").value = formatRoster(roster);
   setStatus("roster-form-status");
   rosterDialog.showModal();
@@ -221,23 +222,39 @@ on("roster-file", "change", async (event) => {
     if (request === rosterRead) setStatus("roster-form-status", "명렬 파일을 읽을 수 없습니다.", true);
   }
 });
-on("roster-save", "click", () => {
+on("roster-save", "click", async () => {
+  const button = byId("roster-save");
+  if (button.disabled) return;
+  let students;
   try {
-    roster = parseRoster(byId("roster-input").value);
+    students = parseRoster(byId("roster-input").value);
   } catch (error) {
     setStatus("roster-form-status", error.message, true);
     return;
   }
+
+  button.disabled = true;
+  setStatus("roster-form-status", "명렬을 저장하고 있습니다…");
+  const auth = authGeneration;
+  const result = await teacherRequest({ action: "roster", students, revision: editRosterRevision });
+  button.disabled = false;
+  if (auth !== authGeneration) return;
+  if (result.code === "login") {
+    lockTeacher("교사 로그인이 만료되었습니다. 다시 로그인해 주세요.");
+    return;
+  }
+  if (!result.ok) {
+    setStatus("roster-form-status", result.code === "conflict"
+      ? "다른 기기에서 명렬이 먼저 수정되었습니다. 편집 내용을 복사한 뒤 목록을 새로고침해 주세요."
+      : "명렬을 저장하지 못했습니다. 학번과 이름을 확인해 주세요.", true);
+    return;
+  }
+  roster = result.roster.students;
+  rosterRevision = result.roster.revision;
   byId("roster-filter").value = "all";
   refreshRoster();
   renderRows();
-  try {
-    localStorage.setItem(rosterKey, formatRoster(roster));
-    rosterDialog.close();
-  } catch {
-    byId("roster-summary").textContent = roster.length + "명 등록 · 현재 탭에서만 사용 가능";
-    setStatus("roster-form-status", "브라우저가 명렬 저장을 제한했습니다. 현재 탭이 열려 있는 동안에는 사용할 수 있습니다.", true);
-  }
+  rosterDialog.close();
 });
 
 function studentReference(letter) {
@@ -337,12 +354,20 @@ async function showTeacherPreview(resetPage = false) {
 
 function loadLetters(records, source) {
   teacherStamp += 1;
+  const keepSelection = source?.kind === "cloud" && responseSource?.kind === "cloud";
   letters = records;
   responseSource = source;
-  currentKey = letters[0]?.key;
-  overrides.clear();
-  selectedKeys.clear();
-  byId("letter-search").value = "";
+  if (!keepSelection) {
+    currentKey = letters[0]?.key;
+    overrides.clear();
+    selectedKeys.clear();
+    byId("letter-search").value = "";
+  } else {
+    const present = new Set(letters.map(({ key }) => key));
+    if (!present.has(currentKey)) currentKey = letters[0]?.key;
+    for (const key of selectedKeys) if (!present.has(key)) selectedKeys.delete(key);
+    for (const key of overrides.keys()) if (!present.has(key)) overrides.delete(key);
+  }
   byId("teacher-workspace").hidden = letters.length === 0;
   byId("roster-filter").value = "all";
   setStatus("print-status");
@@ -441,15 +466,18 @@ let printing = false;
 async function printLetters(records) {
   if (printing || !records.length) return;
   printing = true;
+  const auth = authGeneration;
   const printRoot = byId("print-root");
   setStatus("print-status", "인쇄할 편지를 준비하고 있습니다.");
   try {
     const useA4 = byId("print-paper").value === "a4";
     printRoot.classList.toggle("print-on-a4", useA4);
     const layouts = await Promise.all(records.map((record) => planLetter(styled(record), measureRoot)));
+    if (auth !== authGeneration) return;
     const sheets = layouts.flatMap(({ format, pages }) => pages.map((page) => renderPrintPage(format, page)));
     printRoot.replaceChildren(...sheets);
     await Promise.all([...printRoot.querySelectorAll("img")].map((image) => image.decode()));
+    if (auth !== authGeneration) return;
     setStatus("print-status", layouts.every(({ fontLoaded }) => fontLoaded)
       ? ""
       : "일부 글꼴을 불러올 수 없어 같은 계열의 기본 글꼴을 적용했습니다.");
@@ -467,7 +495,129 @@ on("print-selected", "click", () => printLetters(letters.filter(({ key }) => sel
 on("print-all", "click", () => printLetters(letters));
 
 
+async function teacherRequest(payload) {
+  try {
+    const options = payload ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }
+      : { cache: "no-store" };
+    const response = await fetch("/api/teacher", options);
+    const result = await response.json().catch(() => null);
+    return result?.ok && response.ok ? result : { code: result?.code ?? "setup" };
+  } catch {
+    return { code: "setup" };
+  }
+}
+
+function lockTeacher(message = "") {
+  authGeneration += 1;
+  cloudGeneration += 1;
+  responseRead += 1;
+  rosterRead += 1;
+  roster = [];
+  rosterRevision = 0;
+  importedCsv = undefined;
+  if (rosterDialog.open) rosterDialog.close();
+  if (settingsDialog.open) settingsDialog.close();
+  byId("roster-input").value = "";
+  byId("column-map").hidden = true;
+  byId("column-fields").replaceChildren();
+  byId("print-root").replaceChildren();
+  byId("teacher-preview-stage").querySelector(".preview-page-frame")?.replaceChildren();
+  teacherPreview.layout = null;
+  loadLetters([], undefined);
+  byId("teacher-password").value = "";
+  byId("teacher-login").hidden = false;
+  byId("teacher-dashboard-content").hidden = true;
+  byId("cloud-refresh").disabled = false;
+  setStatus("teacher-login-status", message, Boolean(message));
+}
+
+function earlierRoster() {
+  try {
+    return parseRoster(localStorage.getItem(rosterKey) || "");
+  } catch {
+    return [];
+  }
+}
+
+async function refreshCloud() {
+  const generation = ++cloudGeneration;
+  const auth = authGeneration;
+  const button = byId("cloud-refresh");
+  button.disabled = true;
+  setStatus("cloud-status", "저장된 편지를 불러오고 있습니다…");
+  let data = await teacherRequest();
+  if (cloudGeneration !== generation || auth !== authGeneration) return;
+
+  if (data.ok && data.roster.revision === 0) {
+    const students = earlierRoster();
+    if (students.length) {
+      const migrated = await teacherRequest({ action: "roster", students, revision: 0 });
+      if (migrated.ok) data.roster = migrated.roster;
+      else if (migrated.code === "conflict") data = await teacherRequest();
+    }
+  }
+
+  if (cloudGeneration !== generation || auth !== authGeneration) return;
+  button.disabled = false;
+  if (!data.ok) {
+    if (data.code === "login") {
+      lockTeacher();
+    } else if (byId("teacher-dashboard-content").hidden) {
+      lockTeacher("교사 로그인 또는 저장소 설정을 확인해 주세요.");
+    } else {
+      setStatus("cloud-status", "받은 편지를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.", true);
+    }
+    return;
+  }
+
+  responseRead += 1;
+  importedCsv = undefined;
+  byId("column-map").hidden = true;
+  setStatus("import-status");
+  if (data.roster.revision >= rosterRevision) {
+    roster = data.roster.students;
+    rosterRevision = data.roster.revision;
+  }
+  byId("teacher-login").hidden = true;
+  byId("teacher-dashboard-content").hidden = false;
+  loadLetters(data.letters.map((record) => ({ ...record.letter, key: record.id })), { kind: "cloud" });
+  const unconfirmed = data.letters.filter(({ googleStatus }) => googleStatus !== "accepted").length;
+  setStatus("cloud-status", "접수된 편지 " + data.letters.length + "건" +
+    (unconfirmed ? " · Google 설문 사본 미확인 " + unconfirmed + "건" : ""));
+}
+
+const loginMessages = {
+  password: "비밀번호를 확인해 주세요.",
+  locked: "로그인 시도가 많습니다. 잠시 뒤에 다시 시도해 주세요.",
+  setup: "교사 로그인 또는 저장소 설정을 확인해 주세요.",
+};
+on("teacher-login-form", "submit", async (event) => {
+  event.preventDefault();
+  const button = byId("teacher-login-button");
+  const input = byId("teacher-password");
+  if (button.disabled || !input.value) return;
+  button.disabled = true;
+  const password = input.value;
+  input.value = "";
+  setStatus("teacher-login-status", "로그인하고 있습니다…");
+  const result = await teacherRequest({ action: "login", password });
+  button.disabled = false;
+  if (!result.ok) {
+    setStatus("teacher-login-status", loginMessages[result.code] ?? loginMessages.setup, true);
+    input.focus();
+    return;
+  }
+  setStatus("teacher-login-status");
+  await refreshCloud();
+});
+on("teacher-logout", "click", async () => {
+  const result = await teacherRequest({ action: "logout" });
+  if (result.ok) lockTeacher();
+  else setStatus("cloud-status", "로그아웃을 확인할 수 없습니다. 다시 시도해 주세요.", true);
+});
+on("cloud-refresh", "click", refreshCloud);
+
 export function startTeacherMode(onFormConfigChange) {
   onConfigChange = onFormConfigChange;
-  refreshRoster();
+  return refreshCloud;
 }

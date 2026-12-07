@@ -1,51 +1,64 @@
-import { FONTS, PAPERS, RELATIONSHIPS, DEFAULT_ENTRIES, normalizeConfig } from "../model.mjs";
-import { deliverLetter } from "../google-forms.mjs";
+import { FONTS, PAPERS, RELATIONSHIPS, DEFAULT_ENTRIES, normalizeConfig } from "../public/model.mjs";
+import { deliverLetter } from "../server/google-forms.mjs";
+import { json, readJson } from "../server/http.mjs";
+import { createLetter, editReferenceOK, readOwnedLetter, readableLetter, updateGoogleStatus, updateOwnedLetter } from "../server/store.mjs";
 
 const LIMITS = { studentId: 20, classroom: 20, number: 12, studentName: 35, sender: 60, otherRelationship: 50 };
-const reply = (status, body, extra = {}) => Response.json(body, {
-  status, headers: { "Cache-Control": "no-store", ...extra },
-});
 
-function readLetter(value, entries) {
+function validLetter(value, entries) {
   if (!value || typeof value !== "object") return null;
   const letter = {};
   for (const [field, limit] of Object.entries(LIMITS)) {
-    const valueForField = value[field] ?? "";
-    if (typeof valueForField !== "string" || valueForField.length > limit || /[\r\n]/u.test(valueForField)) return null;
-    letter[field] = valueForField.trim();
+    const text = value[field] ?? "";
+    if (typeof text !== "string" || text.length > limit || /[\r\n]/u.test(text)) return null;
+    letter[field] = text.trim();
   }
-  if (!RELATIONSHIPS.includes(value.relationship)) return null;
-  if (!letter.studentId || !letter.studentName || !letter.sender) return null;
+  if (!RELATIONSHIPS.includes(value.relationship) || !letter.studentId || !letter.studentName || !letter.sender) return null;
   if ((entries.classroom && !letter.classroom) || (entries.number && !letter.number)) return null;
   if (value.relationship === "기타" && !letter.otherRelationship) return null;
+  if (value.relationship !== "기타") letter.otherRelationship = "";
   if (typeof value.body !== "string" || !value.body.trim() || value.body.length > 4000) return null;
   if (!FONTS.some(({ key }) => key === value.font) || !PAPERS.some(({ key }) => key === value.paper)) return null;
   return { ...letter, relationship: value.relationship, body: value.body, font: value.font, paper: value.paper };
 }
 
+const missing = () => json(404, { ok: false, code: "missing" });
+const done = (record) => json(200, { ok: true, record: readableLetter(record) });
+
 export default {
   async fetch(request) {
-    if (request.method !== "POST") return reply(405, { ok: false, code: "method" }, { Allow: "POST" });
-    if (!/^application\/json(?:\s*;|$)/iu.test(request.headers.get("content-type") ?? "")) {
-      return reply(415, { ok: false, code: "invalid" });
-    }
-    let payload;
+    if (request.method !== "POST") return json(405, { ok: false, code: "method" }, { Allow: "POST" });
+    const payload = await readJson(request, 65536);
+    if (!payload || !editReferenceOK(payload.reference)) return json(400, { ok: false, code: "invalid" });
+    const { action, reference } = payload;
     try {
-      if (Number(request.headers.get("content-length") ?? 0) > 65536) return reply(413, { ok: false, code: "invalid" });
-      const text = await request.text();
-      if (text.length > 24000) return reply(413, { ok: false, code: "invalid" });
-      payload = JSON.parse(text);
-    } catch {
-      return reply(400, { ok: false, code: "invalid" });
-    }
-    const entries = payload?.entries ? normalizeConfig(payload.entries) : DEFAULT_ENTRIES;
-    const letter = entries && readLetter(payload?.letter, entries);
-    if (!letter) return reply(400, { ok: false, code: "invalid" });
+      if (action === "read") {
+        const record = await readOwnedLetter(reference);
+        return record ? done(record) : missing();
+      }
+      if (action !== "create" && action !== "update") return json(400, { ok: false, code: "invalid" });
+      const entries = payload.entries ? normalizeConfig(payload.entries) : DEFAULT_ENTRIES;
+      const letter = entries && validLetter(payload.letter, entries);
+      if (!letter) return json(400, { ok: false, code: "invalid" });
 
-    const result = await deliverLetter(letter, entries);
-    if (result === "accepted") return reply(200, { ok: true });
-    if (result === "unavailable") return reply(503, { ok: false, code: "unavailable" });
-    if (result === "invalid" || result === "rejected") return reply(422, { ok: false, code: "rejected" });
-    return reply(502, { ok: false, code: "unknown" });
+      if (action === "update") {
+        if (!Number.isSafeInteger(payload.revision) || payload.revision < 1) {
+          return json(400, { ok: false, code: "invalid" });
+        }
+        const saved = await updateOwnedLetter(reference, payload.revision, letter);
+        if (saved === "conflict") return json(409, { ok: false, code: "conflict" });
+        return saved ? done(saved) : missing();
+      }
+
+      const { created, record } = await createLetter(reference, letter);
+      if (!record) return missing();
+      if (created) {
+        const mirror = await deliverLetter(letter, entries).catch(() => "unknown");
+        await updateGoogleStatus(record.id, mirror).catch(() => {});
+      }
+      return done(record);
+    } catch {
+      return json(503, { ok: false, code: "storage" });
+    }
   },
 };

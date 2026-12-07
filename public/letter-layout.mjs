@@ -8,6 +8,7 @@ export const LETTER_LAYOUTS = [
 ];
 
 const A4 = LETTER_LAYOUTS.at(-1);
+export const DENSE_A4 = { ...A4, key: "a4-dense", ornamentScale: .71, gap: 3.2, side: "9%", lineHeight: 1.48 };
 const TOP_FRACTION = .19;
 const MIN_COMPACT_BODY_PT = 15.5;
 const SOURCE_WIDTH = 1055;

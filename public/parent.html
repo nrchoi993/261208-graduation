@@ -37,7 +37,7 @@
           <div class="paper-stack middle"></div>
           <div class="paper-stack front">
             <img src="/assets/petal.webp" alt="" fetchpriority="high">
-            <p>졸업하는 우리 아이에게</p>
+            <p><span>사랑하는</span> <span>우리 아이에게</span></p>
             <div class="ink-lines"><i></i><i></i><i></i></div>
           </div>
           <span class="wax-seal"><span class="brand-mark"></span></span>
@@ -47,8 +47,11 @@
       <details class="notice" open>
         <summary>학부모님께 드리는 안내</summary>
         <div class="notice-content">
-          <p>안녕하세요, 학부모님. 어느덧 아이들이 중학교에서의 3년을 마무리하고 새로운 시작을 앞두고 있습니다. 졸업을 맞아 가정에서 보내 주시는 진심 어린 축하와 응원의 말을 편지에 담아 아이에게 전하려 합니다.</p>
-          <p>앞으로 새로운 길을 걸어갈 아이에게 들려주고 싶은 응원, 평소에는 쑥스러워 미처 전하지 못한 말도 좋습니다. 짧은 한두 문장이라도 학부모님의 진심이 담긴 말이면 우리 아이들에게 큰 힘이 될 것입니다.</p>
+          <p>안녕하세요, 학부모님.<br>
+            어느덧 아이들이 중학교에서의 3년을 마무리하고 새로운 시작을 앞두고 있습니다.<br>
+            졸업을 맞아 가정에서 보내 주시는 진심 어린 축하와 응원의 말을 편지에 담아 아이에게 전하려 합니다.</p>
+          <p>앞으로 새로운 길을 걸어갈 아이에게 들려주고 싶은 응원, 평소에는 쑥스러워 미처 전하지 못한 말도 좋습니다.<br>
+            짧은 한두 문장이라도 학부모님의 진심이 담긴 말이면 우리 아이들에게 큰 힘이 될 것입니다.</p>
           <p>보내 주신 편지는 예쁜 편지지에 인쇄해 졸업을 맞는 자녀에게 개별적으로 전하겠습니다.</p>
           <p>아이의 졸업을 따뜻한 마음으로 함께 축하해 주셔서 감사합니다.</p>
           <p>3학년 담임교사 최나래 올림</p>
@@ -61,7 +64,7 @@
             <h2 id="write-title">편지 쓰기</h2>
             <span class="hint">* 필수 항목</span>
           </div>
-          <form id="letter-form" autocomplete="off">
+          <form id="letter-form" method="post" action="/api/submit" autocomplete="off">
             <div class="student-grid">
               <label id="student-id-field">학생 학번 <span aria-hidden="true">*</span>
                 <input type="text" name="studentId" inputmode="numeric" maxlength="20" placeholder="예: 30400">
@@ -100,13 +103,10 @@
               <div class="actions">
                 <button id="submit-letter" type="submit" class="button primary">편지 제출하기</button>
                 <button id="copy-letter" class="button quiet" type="button">편지 내용 복사</button>
+                <button id="cancel-edit" class="button quiet" type="button" hidden>수정 취소</button>
               </div>
             </div>
           </form>
-          <section id="submission-confirmation" class="submission-confirmation" tabindex="-1" aria-labelledby="confirmation-title" hidden>
-            <h3 id="confirmation-title">편지가 제출되었습니다.</h3>
-            <p>학부모님이 보내 주신 편지를 예쁜 편지지에 인쇄해 자녀에게 전하겠습니다. 따뜻한 마음을 전해 주셔서 감사합니다.</p>
-          </section>
         </section>
 
         <aside class="panel preview-panel" id="parent-preview" aria-labelledby="parent-preview-title">
@@ -120,10 +120,44 @@
       </div>
     </main>
 
+    <main class="frame receipt-view" id="receipt-view" tabindex="-1" aria-labelledby="receipt-title" hidden>
+      <section class="receipt-card">
+        <div class="receipt-art" aria-hidden="true">
+          <div class="receipt-paper">
+            <img alt="" src="/assets/petal.webp">
+            <span class="receipt-seal"><span class="brand-mark"></span></span>
+          </div>
+        </div>
+        <div class="receipt-copy">
+          <h1 id="receipt-title">제출 완료</h1>
+          <p id="receipt-description">학부모님의 편지를 잘 받았습니다. 예쁜 편지지에 인쇄해 자녀에게 전하겠습니다.</p>
+          <div class="actions receipt-actions">
+            <button id="receipt-review" class="button primary" type="button" disabled>작성한 내용 다시 보기</button>
+            <button id="receipt-edit" class="button quiet" type="button" disabled>수정하기</button>
+          </div>
+          <button id="receipt-new" class="button plain receipt-new" type="button">새 편지 쓰기</button>
+          <p id="receipt-status" class="status" role="status"></p>
+        </div>
+      </section>
+    </main>
+
 
     <footer class="frame site-footer"><span>졸업하는 우리 아이에게</span></footer>
   </div>
 
+  <dialog id="receipt-review-dialog" class="settings-dialog receipt-review" aria-labelledby="receipt-review-title">
+    <div class="settings-inner">
+      <div class="panel-heading">
+        <h2 id="receipt-review-title">작성한 편지</h2>
+        <button id="receipt-review-close" class="button small quiet" type="button">닫기</button>
+      </div>
+      <article class="review-paper">
+        <h3 id="receipt-letter-to"></h3>
+        <p id="receipt-letter-body"></p>
+        <p id="receipt-letter-from"></p>
+      </article>
+    </div>
+  </dialog>
   <div id="measure-root" aria-hidden="true"></div>
 </body>
 </html>

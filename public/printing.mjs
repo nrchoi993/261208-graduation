@@ -1,8 +1,9 @@
 import { DEFAULT_FONT, DEFAULT_PAPER, FONTS, PAPERS } from "./model.mjs";
-import { LETTER_LAYOUTS, chooseLetterFormat, textInsets, artworkFor } from "./letter-layout.mjs";
+import { DENSE_A4, LETTER_LAYOUTS, chooseLetterFormat, textInsets, artworkFor } from "./letter-layout.mjs";
 
 const MAX_BODY_PT = 16;
 const MIN_BODY_PT = 11.5;
+const MIN_ONE_PAGE_PT = 9.5;
 const A4 = LETTER_LAYOUTS.at(-1);
 
 const make = (tag, className, value) => {
@@ -41,6 +42,8 @@ function applySheetSize(sheet, paper, layout, bodyPt) {
     gap: layout.gap, top, bottom,
   };
   for (const [name, value] of Object.entries(dimensions)) sheet.style.setProperty("--letter-" + name, value + "mm");
+  sheet.style.setProperty("--letter-side", layout.side ?? "12%");
+  sheet.style.setProperty("--letter-line-height", layout.lineHeight ?? 1.88);
   sheet.style.setProperty("--letter-body-size", bodyPt + "pt");
 }
 
@@ -126,11 +129,11 @@ export function partitionLetter({ to, body, from }, fits) {
   return pages;
 }
 
-export function chooseBodySize(fitsAtSize) {
-  for (let size = MAX_BODY_PT; size > MIN_BODY_PT; size -= 0.5) {
+export function chooseBodySize(fitsAtSize, minimum = MIN_BODY_PT) {
+  for (let size = MAX_BODY_PT; size > minimum; size -= 0.5) {
     if (fitsAtSize(size)) return size;
   }
-  return MIN_BODY_PT;
+  return minimum;
 }
 
 export async function planLetter(letter, measureRoot) {
@@ -153,7 +156,12 @@ export async function planLetter(letter, measureRoot) {
       return fits(page);
     };
     format.layout = chooseLetterFormat(fitsAtSize);
-    format.bodyPt = chooseBodySize((size) => fitsAtSize(format.layout, size));
+    let minimum = MIN_BODY_PT;
+    if (!fitsAtSize(format.layout, minimum)) {
+      format.layout = DENSE_A4;
+      if (fitsAtSize(DENSE_A4, MIN_ONE_PAGE_PT)) minimum = MIN_ONE_PAGE_PT;
+    }
+    format.bodyPt = chooseBodySize((size) => fitsAtSize(format.layout, size), minimum);
     applySheetSize(measure.sheet, format.paper, format.layout, format.bodyPt);
     pages = partitionLetter(page, fits);
   } finally {

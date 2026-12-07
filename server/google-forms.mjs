@@ -1,4 +1,4 @@
-import { FORM_ROOT, formPayload } from "./model.mjs";
+import { FORM_ROOT, formPayload } from "../public/model.mjs";
 
 const VIEW_URL = FORM_ROOT + "/viewform?hl=ko";
 const POST_URL = FORM_ROOT + "/formResponse?hl=ko";
@@ -58,7 +58,7 @@ function responseKind(status, html) {
 }
 
 export async function deliverLetter(letter, entries, fetcher = fetch) {
-  const signal = AbortSignal.timeout(18000);
+  const signal = AbortSignal.timeout(8000);
   let sent = false;
   try {
     const original = await fetcher(VIEW_URL, { headers: REQUEST_HEADERS, redirect: "manual", signal });
