@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { redis } from "./redis.mjs";
+import { SetupError } from "./http.mjs";
 
 const scryptAsync = promisify(scrypt);
 const SCRYPT_OPTIONS = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
@@ -12,10 +13,17 @@ export async function passwordDigest(password, salt) {
   return scryptAsync(password, salt, 32, SCRYPT_OPTIONS);
 }
 
+function secretValue(name) {
+  const value = process.env[name]?.trim() ?? "";
+  const prefix = name + "=";
+  return value.startsWith(prefix) ? value.slice(prefix.length).trim() : value;
+}
+
 function config() {
-  const match = /^v1\.([\da-f]{32})\.([\da-f]{64})$/u.exec(process.env.TEACHER_PASSWORD_HASH ?? "");
-  const secret = process.env.SESSION_SECRET;
-  if (!match || !secret || secret.length < 43) throw new Error("Teacher authentication is not configured");
+  const match = /^v1\.([\da-f]{32})\.([\da-f]{64})$/u.exec(secretValue("TEACHER_PASSWORD_HASH"));
+  const secret = secretValue("SESSION_SECRET");
+  if (!match) throw new SetupError("auth_hash");
+  if (secret.length < 43) throw new SetupError("auth_session");
   const [, salt, hash] = match;
   const signingKey = createHmac("sha256", secret).update(match[0]).digest();
   return { salt: Buffer.from(salt, "hex"), hash: Buffer.from(hash, "hex"), signingKey };

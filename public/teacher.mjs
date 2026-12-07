@@ -246,7 +246,7 @@ on("roster-save", "click", async () => {
   if (!result.ok) {
     setStatus("roster-form-status", result.code === "conflict"
       ? "다른 기기에서 명렬이 먼저 수정되었습니다. 편집 내용을 복사한 뒤 목록을 새로고침해 주세요."
-      : "명렬을 저장하지 못했습니다. 학번과 이름을 확인해 주세요.", true);
+      : loginMessages[result.code] ?? "명렬을 저장하지 못했습니다. 학번과 이름을 확인해 주세요.", true);
     return;
   }
   roster = result.roster.students;
@@ -500,10 +500,11 @@ async function teacherRequest(payload) {
     const options = payload ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }
       : { cache: "no-store" };
     const response = await fetch("/api/teacher", options);
+    if (response.status === 404) return { code: "api_missing" };
     const result = await response.json().catch(() => null);
-    return result?.ok && response.ok ? result : { code: result?.code ?? "setup" };
+    return result?.ok && response.ok ? result : { code: result?.code ?? "api_unavailable" };
   } catch {
-    return { code: "setup" };
+    return { code: "api_unavailable" };
   }
 }
 
@@ -563,9 +564,9 @@ async function refreshCloud() {
     if (data.code === "login") {
       lockTeacher();
     } else if (byId("teacher-dashboard-content").hidden) {
-      lockTeacher("교사 로그인 또는 저장소 설정을 확인해 주세요.");
+      lockTeacher(loginMessages[data.code] ?? loginMessages.setup);
     } else {
-      setStatus("cloud-status", "받은 편지를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.", true);
+      setStatus("cloud-status", loginMessages[data.code] ?? "받은 편지를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.", true);
     }
     return;
   }
@@ -589,7 +590,16 @@ async function refreshCloud() {
 const loginMessages = {
   password: "비밀번호를 확인해 주세요.",
   locked: "로그인 시도가 많습니다. 잠시 뒤에 다시 시도해 주세요.",
-  setup: "교사 로그인 또는 저장소 설정을 확인해 주세요.",
+  auth_hash: "Vercel Production의 TEACHER_PASSWORD_HASH에 v1.부터 시작하는 값을 저장하고 다시 배포해 주세요.",
+  auth_session: "Vercel Production의 SESSION_SECRET에 스크립트가 생성한 값을 저장하고 다시 배포해 주세요.",
+  redis_config: "Vercel Storage에서 Upstash를 같은 프로젝트의 Production에 연결하고 다시 배포해 주세요.",
+  redis_url: "Upstash의 HTTPS REST URL을 확인해 주세요.",
+  redis_access: "Upstash의 REST URL과 읽기·쓰기 토큰이 같은 데이터베이스의 값인지 확인해 주세요.",
+  redis_unavailable: "저장소에 연결할 수 없습니다. Upstash 연결 상태를 확인해 주세요.",
+  redis_command: "Upstash에 보낸 로그인 요청이 거부됐습니다. Vercel Logs의 /api/teacher를 확인해 주세요.",
+  api_missing: "로그인 API가 보이지 않습니다. api 폴더를 포함한 전체 프로젝트를 배포해 주세요.",
+  api_unavailable: "로그인 API에 연결하지 못했습니다. 최신 배포 상태를 확인해 주세요.",
+  setup: "로그인 서버에서 오류가 발생했습니다. Vercel Logs의 /api/teacher를 확인해 주세요.",
 };
 on("teacher-login-form", "submit", async (event) => {
   event.preventDefault();

@@ -1,3 +1,10 @@
+export class SetupError extends Error {
+  constructor(code) {
+    super(code);
+    this.code = code;
+  }
+}
+
 export function json(status, body, headers = {}) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
 }

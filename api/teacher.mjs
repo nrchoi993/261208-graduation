@@ -1,4 +1,4 @@
-import { json, readJson } from "../server/http.mjs";
+import { SetupError, json, readJson } from "../server/http.mjs";
 import { checkAttempts, verifyPassword, sessionCookie, clearSessionCookie, clearAttempts, teacherAuthenticated } from "../server/teacher-auth.mjs";
 import { listLetters, readRoster, saveRoster } from "../server/store.mjs";
 import { parseRoster, formatRoster } from "../public/roster.mjs";
@@ -48,8 +48,10 @@ export default {
       if (!students) return json(400, { ok: false, code: "invalid" });
       const saved = await saveRoster(students, payload.revision);
       return saved ? json(200, { ok: true, roster: saved }) : json(409, { ok: false, code: "conflict" });
-    } catch {
-      return json(503, { ok: false, code: "setup" });
+    } catch (error) {
+      const code = error instanceof SetupError ? error.code : "setup";
+      console.warn("Teacher API setup:", code);
+      return json(503, { ok: false, code });
     }
   },
 };
