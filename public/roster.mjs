@@ -4,12 +4,6 @@ const tidy = (value) => String(value ?? "").trim();
 const identity = (value) => tidy(value).normalize("NFKC").replace(/\s+/gu, "").toLowerCase();
 const byStudentId = new Intl.Collator("ko", { numeric: true });
 
-export function studentKey(letter) {
-  const id = identity(letter.studentId);
-  const name = tidy(letter.studentName).normalize("NFC");
-  return id && name ? JSON.stringify([id, name]) : "";
-}
-
 export function matchesRosterName(roster, letter) {
   const id = identity(letter.studentId);
   const name = tidy(letter.studentName).normalize("NFC");

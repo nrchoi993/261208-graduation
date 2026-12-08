@@ -1,7 +1,7 @@
 import { FORM_URL, FIELD_DEFS, CSV_FIELDS, DEFAULT_ENTRIES, FONTS, PAPERS, RELATIONSHIPS, LETTER_SIZES, readPrefill, normalizeConfig, encodeConfig, parseCsv, guessColumns, lettersFromRows } from "./model.mjs";
 import { bodySizeLabel, planLetter, renderPrintPage, SheetPreview } from "./printing.mjs";
 import { downloadPng, letterPng } from "./letter-image.mjs";
-import { parseRoster, formatRoster, guardianLabel, matchRoster, matchesRosterName, studentKey } from "./roster.mjs";
+import { parseRoster, formatRoster, guardianLabel, matchRoster, matchesRosterName } from "./roster.mjs";
 import { responseTime, formatResponseTime } from "./response-time.mjs";
 import { byId, on, node, setStatus, createStyles, copyText, sample, savedFormConfig, saveFormConfig, showLayoutSize } from "./ui.mjs";
 
@@ -126,7 +126,15 @@ const styled = (letter) => ({
 });
 
 function cloudLetter({ letter, ...record }) {
-  return { ...letter, ...record, key: studentKey(letter) || record.id };
+  return { ...letter, ...record, key: record.id };
+}
+
+function writerLabel(letter) {
+  const relation = guardianLabel(letter);
+  const sender = letter.sender?.trim();
+  return sender && sender !== relation && !relation.endsWith(" · " + sender)
+    ? relation + " · " + sender
+    : relation;
 }
 
 function closeHistory() {
@@ -184,8 +192,8 @@ function renderRosterRows() {
     if (student.conflicts && student.state === "submitted") {
       stateCell.append(node("div", "별도 확인 " + student.conflicts + "건", "hint"));
     }
-    const guardians = [...new Set(student.letters.flatMap((letter) => letter.guardians ?? [guardianLabel(letter)]))];
-    row.append(node("td", student.studentId), nameCell, stateCell, node("td", guardians.join(" / ") || "—"));
+    const writers = [...new Set(student.letters.map(writerLabel))];
+    row.append(node("td", student.studentId), nameCell, stateCell, node("td", writers.join(" / ") || "—"));
     list.append(row);
   }
   if (!rows.length) {
@@ -288,12 +296,13 @@ function studentReference(letter) {
     letter.number && letter.number + (/번$/u.test(letter.number) ? "" : "번")].filter(Boolean).join(" ");
 }
 
+const normalizeSearch = (value) => value.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+const matchesSearch = (letter, term) =>
+  normalizeSearch(studentReference(letter) + letter.studentName + writerLabel(letter)).includes(term);
+
 function visibleLetters() {
-  const normalizeSearch = (value) => value.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
   const term = normalizeSearch(byId("letter-search").value);
-  return letters.filter((letter) =>
-    normalizeSearch(studentReference(letter) + letter.studentName + (letter.guardians ?? [guardianLabel(letter)]).join(" ")).includes(term)
-  );
+  return letters.filter((letter) => matchesSearch(letter, term));
 }
 
 function syncSelection() {
@@ -319,7 +328,7 @@ function renderRows() {
     const checkbox = node("input");
     checkbox.type = "checkbox";
     checkbox.checked = selectedKeys.has(letter.key);
-    checkbox.setAttribute("aria-label", letter.studentName + " 학생 · " + guardianLabel(letter) + " 편지 선택");
+    checkbox.setAttribute("aria-label", letter.studentName + " 학생 · " + writerLabel(letter) + " 편지 선택");
     checkbox.addEventListener("change", () => {
       if (checkbox.checked) selectedKeys.add(letter.key);
       else selectedKeys.delete(letter.key);
@@ -330,7 +339,7 @@ function renderRows() {
     const reference = studentReference(letter);
     if (reference) button.append(node("span", reference));
     button.append(node("b", letter.studentName));
-    button.append(node("span", guardianLabel(letter)));
+    button.append(node("span", writerLabel(letter)));
     if (letter.versionCount > 1) button.append(node("span", "버전 " + letter.versionCount, "version-count"));
     if (roster.length && rosterReport.unmatchedKeys.has(letter.key)) {
       button.append(node("span", "명렬 확인", "unmatched-mark"));
@@ -378,7 +387,7 @@ async function showTeacherPreview() {
   if (stamp !== teacherStamp) return;
   teacherPreview.update(layout);
   showLayoutSize("teacher-size-tag", layout.format.layout);
-  byId("teacher-preview-caption").textContent = letter.studentName + " · " + guardianLabel(letter) + " · " +
+  byId("teacher-preview-caption").textContent = letter.studentName + " · " + writerLabel(letter) + " · " +
     "1장 · 본문 " + bodySizeLabel(layout.format) + (viewedVersion ? " · 이전 버전" : "");
   byId("teacher-preview-tip").textContent = layout.fontLoaded
     ? "A4에 배치하면 세 비율 모두 180mm 폭으로 출력됩니다."
@@ -441,15 +450,16 @@ function applyColumns() {
   const records = lettersFromRows(importedCsv.rows, columns);
   csvVersions = new Map();
   for (const record of records) {
-    const key = studentKey(record) || record.key;
+    const key = record.submissionId ?? record.key;
     const versions = csvVersions.get(key) ?? [];
     versions.push({ ...record, row: Number(record.key), key });
     csvVersions.set(key, versions);
   }
   const latest = [];
   for (const versions of csvVersions.values()) {
-    versions.sort((a, b) => (responseTime(b.timestamp) || 0) - (responseTime(a.timestamp) || 0) || b.row - a.row);
-    latest.push({ ...versions[0], versionCount: versions.length, guardians: [...new Set(versions.map(guardianLabel))] });
+    versions.sort((a, b) => (b.revision ?? 0) - (a.revision ?? 0) ||
+      (responseTime(b.timestamp) || 0) - (responseTime(a.timestamp) || 0) || b.row - a.row);
+    latest.push({ ...versions[0], versionCount: versions.length });
   }
   loadLetters(latest, {
     kind: "csv",
@@ -581,7 +591,8 @@ const sameVersion = (a, b) => a.id ? a.id === b.id && a.revision === b.revision 
 
 function versionDescription(version) {
   const origin = { submission: "최초 제출", parent: "학부모 수정", teacher: "교사 수정" }[version.actor] ?? "기존 응답";
-  return [origin, guardianLabel(version), version.googleStatus === "accepted" ? "Google 설문 확인" : ""].filter(Boolean).join(" · ");
+  const student = [studentReference(version), version.studentName].filter(Boolean).join(" ");
+  return [origin, student, writerLabel(version), version.googleStatus === "accepted" ? "Google 설문 확인" : ""].filter(Boolean).join(" · ");
 }
 
 on("letter-history-toggle", "click", async () => {
@@ -743,7 +754,7 @@ on("letter-delete-open", "click", () => {
   const record = currentLetter();
   if (responseSource?.kind !== "cloud" || !record || viewedVersion) return;
   deleteTarget = record;
-  byId("letter-delete-summary").textContent = record.studentId + " " + record.studentName + " 학생 · " + guardianLabel(record);
+  byId("letter-delete-summary").textContent = record.studentId + " " + record.studentName + " 학생 · " + writerLabel(record);
   setStatus("letter-delete-status");
   deleteDialog.showModal();
 });
@@ -799,9 +810,11 @@ editForm.addEventListener("submit", async (event) => {
 
   editDialog.close();
   const next = cloudLetter(result.record);
+  next.versionCount = (record.versionCount ?? 1) + 1;
   overrides.delete(record.key);
-  if (next.key === record.key) next.versionCount = (record.versionCount ?? 1) + 1;
-  loadLetters([...letters.filter(({ id, key }) => id !== record.id && key !== next.key), next], responseSource, next.id);
+  const search = byId("letter-search");
+  if (!matchesSearch(next, normalizeSearch(search.value))) search.value = "";
+  loadLetters(letters.map((letter) => letter.id === record.id ? next : letter), responseSource, next.id);
   await refreshCloud(next.id);
   if (auth !== authGeneration) return;
   const confirmed = result.record.googleStatus === "accepted";

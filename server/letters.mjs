@@ -24,7 +24,8 @@ export function validLetter(value, entries) {
 }
 
 export async function mirrorLetter(record) {
-  const status = await deliverLetter(record.letter, record.formEntries).catch(() => "unknown");
+  const letter = { ...record.letter, submissionId: record.id, revision: record.revision };
+  const status = await deliverLetter(letter, record.formEntries).catch(() => "unknown");
   await updateGoogleStatus(record.id, record.revision, status).catch(() => {});
   return status;
 }

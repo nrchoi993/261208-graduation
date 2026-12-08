@@ -1,8 +1,8 @@
-import { DEFAULT_ENTRIES, normalizeConfig } from "../public/model.mjs";
+import { DEFAULT_ENTRIES, letterIdOK, normalizeConfig } from "../public/model.mjs";
 import { SetupError, json, readJson } from "../server/http.mjs";
 import { mirrorLetter, validLetter } from "../server/letters.mjs";
 import { checkAttempts, verifyPassword, sessionCookie, clearSessionCookie, clearAttempts, teacherAuthenticated } from "../server/teacher-auth.mjs";
-import { deleteLetter, letterIdOK, listLetters, listVersions, readActiveLetter, readRoster, saveRoster, teacherLetter, updateLetter } from "../server/store.mjs";
+import { deleteLetter, listLetters, listVersions, readActiveLetter, readRoster, saveRoster, teacherLetter, updateLetter } from "../server/store.mjs";
 import { parseRoster, formatRoster } from "../public/roster.mjs";
 
 function normalizeRoster(value) {

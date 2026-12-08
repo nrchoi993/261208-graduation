@@ -9,6 +9,9 @@ export const DEFAULT_ENTRIES = Object.freeze({
 });
 export const RELATIONSHIPS = ["엄마", "아빠", "함께 (엄마+아빠)", "기타"];
 
+export const letterIdOK = (id) => typeof id === "string" &&
+  /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/u.test(id);
+
 export const FONTS = [
   { key: "noto-sans", title: "Noto Sans KR", family: "Noto Sans KR", group: "sans" },
   { key: "gowun-dodum", title: "고운돋움", family: "Gowun Dodum", group: "sans" },
@@ -146,6 +149,7 @@ const META_START = "\n\n〈편지 양식〉\n";
 const META_END = "\n〈/편지 양식〉";
 const META_LABELS = Object.freeze({
   sender: "보내는 분", font: "글꼴", paper: "편지지", otherRelationship: "기타 관계", recipient: "받는 이", size: "편지 크기",
+  submissionId: "편지 ID", revision: "편지 버전",
 });
 
 export function splitLetter(value) {
@@ -274,8 +278,11 @@ export function lettersFromRows(rows, columns) {
     const relationship = oneLine(get("relationship"));
     const recordedSender = oneLine(get("sender")) || oneLine(body.sender);
     const defaultSender = Object.hasOwn(DEFAULT_SIGNATURES, relationship) ? DEFAULT_SIGNATURES[relationship] : "";
+    const revision = Number(body.revision);
     return [{
       key: String(index),
+      submissionId: letterIdOK(body.submissionId) ? body.submissionId : undefined,
+      revision: Number.isSafeInteger(revision) && revision >= 1 ? revision : undefined,
       studentName,
       studentId: oneLine(get("studentId")),
       classroom: oneLine(get("classroom")),

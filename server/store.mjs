@@ -1,13 +1,12 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { redis } from "./redis.mjs";
-import { guardianLabel, studentKey } from "../public/roster.mjs";
+import { letterIdOK } from "../public/model.mjs";
 
 const LETTERS = "graduation-letter:v3:letters";
 // The tag places the history hash in the same Redis slot as the existing letters hash.
 const VERSIONS = "{" + LETTERS + "}:versions";
 const ROSTER = "graduation-letter:v3:roster";
 const EMPTY_ROSTER = { students: [], revision: 0 };
-export const letterIdOK = (id) => typeof id === "string" && /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/u.test(id);
 export function editReferenceOK(reference) {
   const { id, token } = reference ?? {};
   return letterIdOK(id) && typeof token === "string" && /^[\da-f]{64}$/u.test(token);
@@ -157,51 +156,28 @@ export async function saveRoster(students, revision) {
   return Number(saved) === 1 ? record : null;
 }
 
-async function activeLetters() {
-  const values = await redis("HVALS", LETTERS);
-  return values.map(fromRedis).filter((record) => record.letter);
-}
-
-const newestFirst = (a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt) ||
-  b.createdAt.localeCompare(a.createdAt) || b.revision - a.revision || b.id.localeCompare(a.id);
-const groupKey = (record) => studentKey(record.letter) || record.id;
-
 export async function listLetters() {
-  const groups = new Map();
-  for (const record of (await activeLetters()).sort(newestFirst)) {
-    const key = groupKey(record);
-    const count = 1 + record.revision - (record.historyStart ?? record.revision);
-    const existing = groups.get(key);
-    const guardian = guardianLabel(record.letter);
-    if (existing) {
-      existing.versionCount += count;
-      if (!existing.guardians.includes(guardian)) existing.guardians.push(guardian);
-    } else {
-      groups.set(key, { ...teacherLetter(record), versionCount: count, guardians: [guardian] });
-    }
-  }
-  return [...groups.values()].sort((a, b) =>
-    a.letter.studentId.localeCompare(b.letter.studentId, "ko", { numeric: true }) ||
-    a.letter.studentName.localeCompare(b.letter.studentName, "ko"));
+  const values = await redis("HVALS", LETTERS);
+  return values.map(fromRedis).filter((record) => record.letter)
+    .sort((a, b) =>
+      a.letter.studentId.localeCompare(b.letter.studentId, "ko", { numeric: true }) ||
+      a.letter.studentName.localeCompare(b.letter.studentName, "ko") ||
+      (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt) ||
+      a.id.localeCompare(b.id))
+    .map((record) => ({
+      ...teacherLetter(record),
+      versionCount: record.revision - (record.historyStart ?? record.revision) + 1,
+    }));
 }
 
 export async function listVersions(id) {
-  const active = await activeLetters();
-  const record = active.find((entry) => entry.id === id);
+  const record = await readActiveLetter(id);
   if (!record) return null;
-  const key = groupKey(record);
-  const records = active.filter((entry) => groupKey(entry) === key);
   const fields = [];
-  for (const entry of records) {
-    for (let revision = entry.historyStart ?? entry.revision; revision < entry.revision; revision += 1) {
-      fields.push(entry.id + ":" + revision);
-    }
+  const firstRevision = record.historyStart ?? record.revision;
+  for (let revision = record.revision - 1; revision >= firstRevision; revision -= 1) {
+    fields.push(id + ":" + revision);
   }
-  if (fields.length) {
-    const snapshots = await redis("HMGET", VERSIONS, ...fields);
-    for (const raw of snapshots) {
-      if (raw) records.push(fromRedis(raw));
-    }
-  }
-  return records.sort(newestFirst).map(teacherLetter);
+  const snapshots = fields.length ? await redis("HMGET", VERSIONS, ...fields) : [];
+  return [record, ...snapshots.filter(Boolean).map(fromRedis)].map(teacherLetter);
 }
