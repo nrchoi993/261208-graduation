@@ -1,15 +1,14 @@
 import { paperArt } from "./assets.mjs";
 
+const LETTER_WIDTH = 180;
 export const LETTER_LAYOUTS = [
-  { key: "square", label: "1:1", width: 132, height: 132, margin: 4.5, ornamentScale: .70, gap: 4 },
-  { key: "portrait", label: "3:4", width: 153, height: 204, margin: 5, ornamentScale: .85, gap: 5 },
-  { key: "tall", label: "9:16", width: 144, height: 256, margin: 5, ornamentScale: 1, gap: 5 },
-  { key: "a4", label: "A4", width: 210, height: 297, margin: 5.5, ornamentScale: 1, gap: 6 },
+  { key: "square", label: "1:1", width: LETTER_WIDTH, height: LETTER_WIDTH, margin: 5, ornamentScale: .74, gap: 4 },
+  { key: "portrait", label: "3:4", width: LETTER_WIDTH, height: 240, margin: 5, ornamentScale: .9, gap: 5 },
+  { key: "a4", label: "A4", width: LETTER_WIDTH, height: 254.5714, margin: 5, ornamentScale: 1, gap: 5.5 },
 ];
 
 const A4 = LETTER_LAYOUTS.at(-1);
-export const DENSE_A4 = { ...A4, key: "a4-dense", ornamentScale: .71, gap: 3.2, side: "9%", lineHeight: 1.48 };
-const TOP_FRACTION = .19;
+export const DENSE_A4 = { ...A4, key: "a4-dense", ornamentScale: .61, gap: 3.2, side: "9%", lineHeight: 1.44 };
 const MIN_COMPACT_BODY_PT = 15.5;
 const SOURCE_WIDTH = 1055;
 const SOURCE_HEIGHT = 1491;
@@ -46,16 +45,12 @@ function remapY(y, source, target) {
 }
 
 export function textInsets(paper, layout) {
-  if (layout.key === A4.key) return { top: A4.height * TOP_FRACTION, bottom: A4.height * paper.bottom / 100 };
   const grid = artworkGrid(paper, layout);
-  const sourceHeightMm = A4.height - 2 * A4.margin;
-  const mapPosition = (positionMm) => {
-    const y = (positionMm - A4.margin) * SOURCE_HEIGHT / sourceHeightMm;
-    return layout.margin + remapY(y, grid.sourceY, grid.targetY) / grid.height * grid.artHeightMm;
-  };
+  const mapPosition = (fraction) =>
+    layout.margin + remapY(fraction * SOURCE_HEIGHT, grid.sourceY, grid.targetY) / grid.height * grid.artHeightMm;
   return {
-    top: mapPosition(A4.height * TOP_FRACTION),
-    bottom: layout.height - mapPosition(A4.height * (1 - paper.bottom / 100)),
+    top: mapPosition(paper.textBounds[0]),
+    bottom: layout.height - mapPosition(paper.textBounds[1]),
   };
 }
 
@@ -92,7 +87,6 @@ async function redrawPaper(paper, layout, original) {
 
 export async function artworkFor(paper, layout) {
   const original = paperArt(paper.key);
-  if (layout.key === A4.key) return original;
   const key = paper.key + "/" + layout.key;
   if (!arranged.has(key)) {
     arranged.set(key, redrawPaper(paper, layout, original).catch(() => {

@@ -1,4 +1,4 @@
-import { RELATIONSHIPS, DEFAULT_ENTRIES, DEFAULT_FONT, DEFAULT_PAPER, decodeConfig } from "./model.mjs";
+import { RELATIONSHIPS, DEFAULT_ENTRIES, DEFAULT_FONT, DEFAULT_PAPER, decodeConfig, letterHeading } from "./model.mjs";
 import { planLetter, SheetPreview } from "./printing.mjs";
 import { byId, on, setStatus, createStyles, copyText, sample, savedFormConfig, showLayoutSize } from "./ui.mjs";
 
@@ -36,11 +36,15 @@ let navigationSequence = 0;
 
 function readLetter() {
   const letter = { ...parentStyle };
-  for (const key of ["studentId", "classroom", "number", "studentName", "relationship", "sender"]) {
+  for (const key of ["studentId", "classroom", "number", "studentName", "relationship", "recipient", "sender"]) {
     letter[key] = parentForm.elements.namedItem(key).value.trim();
   }
   letter.otherRelationship = relationInput.value === "기타" ? otherInput.value.trim() : "";
   letter.body = parentForm.elements.namedItem("body").value;
+  const original = editing?.record.letter;
+  if (original?.studentId === letter.studentId && original.studentName === letter.studentName) {
+    letter.nameMatchesRoster = original.nameMatchesRoster;
+  }
   return letter;
 }
 
@@ -49,7 +53,7 @@ let previewTimer;
 async function showParentPreview(resetPage = false) {
   const sequence = ++previewSequence;
   const letter = readLetter();
-  const demo = !letter.studentName && !letter.body && !letter.sender;
+  const demo = !letter.studentName && !letter.recipient && !letter.body && !letter.sender;
   const layout = await planLetter(demo ? { ...sample, studentName: "", ...parentStyle } : letter, measureRoot);
   if (sequence !== previewSequence) return;
   parentPreview.update(layout, resetPage);
@@ -175,7 +179,7 @@ function presentEditor(working = null, scroll = false) {
   pendingReference = null;
   parentForm.reset();
   const letter = working?.record.letter ?? {};
-  for (const name of ["studentId", "classroom", "number", "studentName", "relationship", "otherRelationship", "body", "sender"]) {
+  for (const name of ["studentId", "classroom", "number", "studentName", "relationship", "otherRelationship", "recipient", "body", "sender"]) {
     parentForm.elements.namedItem(name).value = letter[name] ?? "";
   }
   parentStyle.font = letter.font ?? DEFAULT_FONT;
@@ -337,7 +341,7 @@ const reviewDialog = byId("receipt-review-dialog");
 on("receipt-review", "click", () => {
   if (!receipt) return;
   const { letter } = receipt.record;
-  byId("receipt-letter-to").textContent = letter.studentName + "에게";
+  byId("receipt-letter-to").textContent = letterHeading(letter);
   byId("receipt-letter-body").textContent = letter.body;
   byId("receipt-letter-from").textContent = letter.sender;
   reviewDialog.showModal();

@@ -1,4 +1,4 @@
-import { DEFAULT_FONT, DEFAULT_PAPER, FONTS, PAPERS } from "./model.mjs";
+import { DEFAULT_FONT, DEFAULT_PAPER, FONTS, PAPERS, letterHeading } from "./model.mjs";
 import { DENSE_A4, LETTER_LAYOUTS, chooseLetterFormat, textInsets, artworkFor } from "./letter-layout.mjs";
 
 const MAX_BODY_PT = 16;
@@ -138,7 +138,7 @@ export function chooseBodySize(fitsAtSize, minimum = MIN_BODY_PT) {
 
 export async function planLetter(letter, measureRoot) {
   const format = { ...formatSpec(letter), layout: A4, bodyPt: MAX_BODY_PT };
-  const to = letter.studentName ? letter.studentName + "에게" : "졸업하는 우리 아이에게";
+  const to = letterHeading(letter);
   const from = letter.sender;
   const fontLoaded = await loadFont(format.font, to + letter.body + from);
   const measure = makeSheet(format);
@@ -163,7 +163,16 @@ export async function planLetter(letter, measureRoot) {
     }
     format.bodyPt = chooseBodySize((size) => fitsAtSize(format.layout, size), minimum);
     applySheetSize(measure.sheet, format.paper, format.layout, format.bodyPt);
-    pages = partitionLetter(page, fits);
+    const bounds = measure.text.getBoundingClientRect();
+    const sheet = measure.sheet.getBoundingClientRect();
+    pages = partitionLetter(page, fits).map((part) => {
+      fillSheet(measure, part);
+      const textHeight = measure.flow.getBoundingClientRect().height;
+      // Center the letter on the sheet, within the area clear of illustrations.
+      const centered = sheet.top + (sheet.height - textHeight) / 2 - bounds.top;
+      const offset = Math.max(0, Math.min(centered, bounds.height - textHeight - 1));
+      return { ...part, offset };
+    });
   } finally {
     measureRoot.replaceChildren();
   }
@@ -174,6 +183,7 @@ export async function planLetter(letter, measureRoot) {
 export function renderSheet(format, page) {
   const nodes = makeSheet(format);
   fillSheet(nodes, page);
+  nodes.flow.style.marginTop = (page.offset ?? 0) + "px";
   return nodes.sheet;
 }
 

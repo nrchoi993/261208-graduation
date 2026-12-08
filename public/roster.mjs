@@ -4,6 +4,19 @@ const tidy = (value) => String(value ?? "").trim();
 const identity = (value) => tidy(value).normalize("NFKC").replace(/\s+/gu, "").toLowerCase();
 const byStudentId = new Intl.Collator("ko", { numeric: true });
 
+export function studentKey(letter) {
+  const id = identity(letter.studentId);
+  const name = tidy(letter.studentName).normalize("NFC");
+  return id && name ? JSON.stringify([id, name]) : "";
+}
+
+export function matchesRosterName(roster, letter) {
+  const id = identity(letter.studentId);
+  const name = tidy(letter.studentName).normalize("NFC");
+  return Boolean(id && name && roster.some((student) =>
+    identity(student.studentId) === id && tidy(student.studentName).normalize("NFC") === name));
+}
+
 function readRosterRows(value) {
   const firstLine = value.split(/\r?\n/u, 1)[0];
   if (firstLine.includes("\t")) return parseTable(value, "\t");

@@ -19,11 +19,11 @@ export const FONTS = [
 ];
 
 export const PAPERS = [
-  { key: "petal", title: "꽃길", bottom: 31, artSlices: [.20, .66, .40, .29] },
-  { key: "grove", title: "초록 잎", bottom: 29, artSlices: [.23, .34, .40, .42] },
-  { key: "sky", title: "별빛", bottom: 22, artSlices: [.18, 0, .20, 0] },
-  { key: "ribbon", title: "푸른 리본", bottom: 20, artSlices: [.192, .35, .20, .32] },
-  { key: "book", title: "새 장", bottom: 24, artSlices: [.17, .32, .28, .39] },
+  { key: "petal", title: "꽃길", textBounds: [.18, .60], artSlices: [.20, .66, .40, .29] },
+  { key: "grove", title: "초록 잎", textBounds: [.22, .635], artSlices: [.23, .34, .40, .42] },
+  { key: "sky", title: "별빛", textBounds: [.16, .815], artSlices: [.18, 0, .20, 0] },
+  { key: "ribbon", title: "푸른 리본", textBounds: [.155, .86], artSlices: [.192, .35, .20, .32] },
+  { key: "book", title: "새 장", textBounds: [.172, .74], artSlices: [.17, .32, .28, .39] },
 ];
 
 export const DEFAULT_FONT = "gowun-batang";
@@ -40,11 +40,37 @@ export const FIELD_DEFS = [
   { key: "font", label: "글꼴", marker: "연결글꼴", aliases: ["글꼴", "폰트", "서체", "선택한글꼴"] },
   { key: "paper", label: "편지지", marker: "연결편지지", aliases: ["편지지", "편지지양식", "편지지디자인", "편지지선택", "선택한편지지"] },
 ];
+export const CSV_FIELDS = [...FIELD_DEFS,
+  { key: "recipient", label: "받는 이", aliases: ["받는이", "받는분", "받는사람", "수신인", "편지첫줄"] },
+  { key: "timestamp", label: "타임스탬프", aliases: ["타임스탬프", "timestamp", "제출시각", "제출시간"] },
+];
 
 const entryPattern = /^entry\.\d{1,15}$/u;
 const normalizeKey = (value) => String(value ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const text = (value) => String(value ?? "").replace(/\r\n?/g, "\n");
 const oneLine = (value) => text(value).replace(/[\n\t]+/g, " ").trim();
+const compoundSurnames = new Set(["남궁", "황보", "제갈", "선우", "독고", "사공", "서문", "동방", "어금", "망절"]);
+
+function givenName(fullName) {
+  const name = fullName.normalize("NFC");
+  const separated = name.match(/^[가-힣]{1,2}\s+([가-힣]+)$/u);
+  if (separated) return separated[1];
+  if (!/^[가-힣]{2,}$/u.test(name)) return fullName;
+  const surnameLength = name.length > 2 && compoundSurnames.has(name.slice(0, 2)) ? 2 : 1;
+  return name.slice(surnameLength);
+}
+
+export function letterHeading({ recipient, studentName, nameMatchesRoster }) {
+  const custom = oneLine(recipient);
+  const name = oneLine(studentName);
+  if (custom) return custom;
+  if (!name) return "졸업하는 우리 아이에게";
+  if (nameMatchesRoster === false) return name;
+  const firstName = givenName(name);
+  const syllable = firstName.normalize("NFC").at(-1)?.charCodeAt(0);
+  const hasFinal = syllable >= 0xAC00 && syllable <= 0xD7A3 && (syllable - 0xAC00) % 28 !== 0;
+  return firstName + (hasFinal ? "이에게" : "에게");
+}
 
 export function canonicalStyle(raw, options, fallback) {
   const token = normalizeKey(raw);
@@ -111,7 +137,9 @@ export function decodeConfig(fragment) {
 
 const META_START = "\n\n〈편지 양식〉\n";
 const META_END = "\n〈/편지 양식〉";
-const META_LABELS = Object.freeze({ sender: "보내는 분", font: "글꼴", paper: "편지지", otherRelationship: "기타 관계" });
+const META_LABELS = Object.freeze({
+  sender: "보내는 분", font: "글꼴", paper: "편지지", otherRelationship: "기타 관계", recipient: "받는 이",
+});
 
 export function splitLetter(value) {
   const body = text(value).trimEnd();
@@ -202,7 +230,7 @@ export function guessColumns(headers) {
   const used = new Set();
   const columns = {};
 
-  for (const field of FIELD_DEFS) {
+  for (const field of CSV_FIELDS) {
     const exact = normalized.findIndex((value, index) => !used.has(index) && field.aliases.includes(value));
     if (exact !== -1) {
       columns[field.key] = exact;
@@ -210,7 +238,7 @@ export function guessColumns(headers) {
     }
   }
 
-  for (const field of FIELD_DEFS) {
+  for (const field of CSV_FIELDS) {
     if (columns[field.key] !== undefined) continue;
     const partial = normalized.findIndex((value, index) =>
       !used.has(index) && field.aliases.some((alias) => alias.length >= 3 && value.includes(alias))
@@ -247,6 +275,8 @@ export function lettersFromRows(rows, columns) {
       relationship,
       otherRelationship: oneLine(body.otherRelationship),
       sender: recordedSender || defaultSender,
+      recipient: oneLine(get("recipient")) || oneLine(body.recipient),
+      timestamp: oneLine(get("timestamp")),
       body: body.body,
       font: canonicalStyle(get("font").trim() || body.font, FONTS, DEFAULT_FONT),
       paper: canonicalStyle(get("paper").trim() || body.paper, PAPERS, DEFAULT_PAPER),

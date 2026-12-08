@@ -1,6 +1,7 @@
-import { FORM_URL, FIELD_DEFS, DEFAULT_ENTRIES, readPrefill, normalizeConfig, encodeConfig, parseCsv, guessColumns, lettersFromRows } from "./model.mjs";
+import { FORM_URL, FIELD_DEFS, CSV_FIELDS, DEFAULT_ENTRIES, FONTS, PAPERS, RELATIONSHIPS, readPrefill, normalizeConfig, encodeConfig, parseCsv, guessColumns, lettersFromRows } from "./model.mjs";
 import { planLetter, renderPrintPage, SheetPreview } from "./printing.mjs";
-import { parseRoster, formatRoster, guardianLabel, matchRoster } from "./roster.mjs";
+import { parseRoster, formatRoster, guardianLabel, matchRoster, matchesRosterName, studentKey } from "./roster.mjs";
+import { responseTime, formatResponseTime } from "./response-time.mjs";
 import { byId, on, node, setStatus, createStyles, copyText, sample, savedFormConfig, saveFormConfig, showLayoutSize } from "./ui.mjs";
 
 const teacherPreview = new SheetPreview(byId("teacher-preview-stage"));
@@ -104,6 +105,9 @@ let rosterRead = 0;
 let rosterReport;
 let letters = [];
 let currentKey;
+let viewedVersion;
+let historyGeneration = 0;
+let csvVersions = new Map();
 let teacherStamp = 0;
 let columnControls = {};
 const selectedKeys = new Set();
@@ -113,7 +117,33 @@ const styleOptions = createStyles(byId("teacher-style-options"), "teacher", (typ
   showTeacherPreview();
 });
 const currentLetter = () => letters.find((letter) => letter.key === currentKey);
-const styled = (letter) => ({ ...letter, ...overrides.get(letter.key) });
+const displayedLetter = () => viewedVersion ?? currentLetter();
+const styled = (letter) => ({
+  ...letter,
+  ...(letter === viewedVersion ? undefined : overrides.get(letter.key)),
+  nameMatchesRoster: responseSource?.kind === "sample" || matchesRosterName(roster, letter),
+});
+
+function cloudLetter({ letter, ...record }) {
+  return { ...letter, ...record, key: studentKey(letter) || record.id };
+}
+
+function closeHistory() {
+  historyGeneration += 1;
+  viewedVersion = undefined;
+  byId("letter-history-toggle").setAttribute("aria-expanded", "false");
+  byId("letter-history").hidden = true;
+  byId("letter-versions").replaceChildren();
+  setStatus("history-status");
+}
+
+function selectLetter(key) {
+  currentKey = key;
+  closeHistory();
+  setStatus("letter-action-status");
+  setStatus("print-status");
+  showTeacherPreview(true);
+}
 
 async function fileText(file) {
   const bytes = await file.arrayBuffer();
@@ -138,9 +168,8 @@ function renderRosterRows() {
       open.setAttribute("aria-label", student.studentName + " 학생 편지 보기");
       open.addEventListener("click", () => {
         byId("letter-search").value = student.studentId;
-        currentKey = student.letters[0].key;
+        selectLetter(student.letters[0].key);
         renderRows();
-        showTeacherPreview(true);
         byId("teacher-workspace").scrollIntoView({ block: "start" });
       });
       nameCell.append(open);
@@ -154,12 +183,7 @@ function renderRosterRows() {
     if (student.conflicts && student.state === "submitted") {
       stateCell.append(node("div", "별도 확인 " + student.conflicts + "건", "hint"));
     }
-    const guardianCounts = new Map();
-    for (const letter of student.letters) {
-      const label = guardianLabel(letter);
-      guardianCounts.set(label, (guardianCounts.get(label) ?? 0) + 1);
-    }
-    const guardians = [...guardianCounts].map(([label, count]) => count > 1 ? label + " (" + count + "건)" : label);
+    const guardians = [...new Set(student.letters.flatMap((letter) => letter.guardians ?? [guardianLabel(letter)]))];
     row.append(node("td", student.studentId), nameCell, stateCell, node("td", guardians.join(" / ") || "—"));
     list.append(row);
   }
@@ -254,6 +278,7 @@ on("roster-save", "click", async () => {
   byId("roster-filter").value = "all";
   refreshRoster();
   renderRows();
+  showTeacherPreview();
   rosterDialog.close();
 });
 
@@ -266,7 +291,7 @@ function visibleLetters() {
   const normalizeSearch = (value) => value.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
   const term = normalizeSearch(byId("letter-search").value);
   return letters.filter((letter) =>
-    normalizeSearch(studentReference(letter) + letter.studentName + guardianLabel(letter)).includes(term)
+    normalizeSearch(studentReference(letter) + letter.studentName + (letter.guardians ?? [guardianLabel(letter)]).join(" ")).includes(term)
   );
 }
 
@@ -305,14 +330,13 @@ function renderRows() {
     if (reference) button.append(node("span", reference));
     button.append(node("b", letter.studentName));
     button.append(node("span", guardianLabel(letter)));
+    if (letter.versionCount > 1) button.append(node("span", "버전 " + letter.versionCount, "version-count"));
     if (roster.length && rosterReport.unmatchedKeys.has(letter.key)) {
       button.append(node("span", "명렬 확인", "unmatched-mark"));
     }
     button.addEventListener("click", () => {
-      currentKey = letter.key;
-      setStatus("print-status");
+      selectLetter(letter.key);
       refreshCurrentRow();
-      showTeacherPreview(true);
     });
     row.append(checkbox, button);
     list.append(row);
@@ -335,10 +359,18 @@ function refreshCurrentRow() {
 }
 
 async function showTeacherPreview(resetPage = false) {
-  const selected = currentLetter();
+  const selected = displayedLetter();
   if (!selected) return;
   const stamp = ++teacherStamp;
   const letter = styled(selected);
+  const cloud = responseSource?.kind === "cloud";
+  const hasHistory = cloud || responseSource?.kind === "csv";
+  byId("letter-management").hidden = !hasHistory;
+  byId("letter-history-toggle").textContent = "버전 기록" +
+    (currentLetter().versionCount > 1 ? " (" + currentLetter().versionCount + ")" : "");
+  byId("letter-edit-open").hidden = !cloud || Boolean(viewedVersion);
+  byId("letter-delete-open").hidden = !cloud || Boolean(viewedVersion);
+  byId("teacher-styles").hidden = Boolean(viewedVersion);
   styleOptions.update(letter);
   byId("reset-style").disabled = !overrides.has(currentKey);
   const layout = await planLetter(letter, measureRoot);
@@ -346,17 +378,19 @@ async function showTeacherPreview(resetPage = false) {
   teacherPreview.update(layout, resetPage);
   showLayoutSize("teacher-size-tag", layout.format.layout);
   byId("teacher-preview-caption").textContent = letter.studentName + " · " + guardianLabel(letter) + " · " +
-    layout.pages.length + "장 · 본문 " + layout.format.bodyPt + "pt";
+    layout.pages.length + "장 · 본문 " + layout.format.bodyPt + "pt" + (viewedVersion ? " · 이전 버전" : "");
   byId("teacher-preview-tip").textContent = layout.fontLoaded
-    ? "편지지 크기 그대로 PDF로 저장하거나 A4에 배치해 출력할 수 있습니다."
+    ? "A4에 배치하면 세 비율 모두 180mm 폭으로 출력됩니다."
     : "선택한 글꼴을 불러올 수 없어 기본 글꼴로 표시합니다.";
 }
 
-function loadLetters(records, source) {
+function loadLetters(records, source, focusId) {
   teacherStamp += 1;
+  closeHistory();
   const keepSelection = source?.kind === "cloud" && responseSource?.kind === "cloud";
   letters = records;
   responseSource = source;
+  if (source?.kind !== "csv") csvVersions.clear();
   if (!keepSelection) {
     currentKey = letters[0]?.key;
     overrides.clear();
@@ -368,9 +402,11 @@ function loadLetters(records, source) {
     for (const key of selectedKeys) if (!present.has(key)) selectedKeys.delete(key);
     for (const key of overrides.keys()) if (!present.has(key)) overrides.delete(key);
   }
+  if (focusId) currentKey = letters.find((letter) => letter.id === focusId)?.key ?? currentKey;
   byId("teacher-workspace").hidden = letters.length === 0;
   byId("roster-filter").value = "all";
   setStatus("print-status");
+  setStatus("letter-action-status");
   refreshRoster();
   renderRows();
   showTeacherPreview(true);
@@ -378,7 +414,7 @@ function loadLetters(records, source) {
 
 function addCsvControls(headers, columns) {
   columnControls = {};
-  byId("column-fields").replaceChildren(...FIELD_DEFS.map(({ key, label }) => {
+  byId("column-fields").replaceChildren(...CSV_FIELDS.map(({ key, label }) => {
     const field = node("label", label);
     const select = node("select");
     select.append(new Option("선택 안 함", ""));
@@ -402,13 +438,25 @@ function applyColumns() {
     return;
   }
   const records = lettersFromRows(importedCsv.rows, columns);
-  loadLetters(records, {
+  csvVersions = new Map();
+  for (const record of records) {
+    const key = studentKey(record) || record.key;
+    const versions = csvVersions.get(key) ?? [];
+    versions.push({ ...record, row: Number(record.key), key });
+    csvVersions.set(key, versions);
+  }
+  const latest = [];
+  for (const versions of csvVersions.values()) {
+    versions.sort((a, b) => (responseTime(b.timestamp) || 0) - (responseTime(a.timestamp) || 0) || b.row - a.row);
+    latest.push({ ...versions[0], versionCount: versions.length, guardians: [...new Set(versions.map(guardianLabel))] });
+  }
+  loadLetters(latest, {
     kind: "csv",
     fileName: importedCsv.fileName,
     hasStudentIds: columns.studentId !== undefined,
   });
   const skipped = importedCsv.rows.length - records.length;
-  const messages = [records.length ? records.length + "건을 가져왔습니다." : "출력할 응답이 0건입니다."];
+  const messages = [records.length ? "응답 " + records.length + "건 · 편지 " + latest.length + "건" : "출력할 응답이 0건입니다."];
   if (skipped) messages.push("이름이나 내용이 비어 있는 " + skipped + "건은 제외했습니다.");
   if (records.length && columns.relationship === undefined) messages.push("관계 열을 연결하면 제출한 보호자를 표시할 수 있습니다.");
   setStatus("import-status", messages.join(" "));
@@ -490,7 +538,7 @@ async function printLetters(records) {
   }
 }
 window.addEventListener("afterprint", () => byId("print-root").replaceChildren());
-on("print-current", "click", () => printLetters([currentLetter()].filter(Boolean)));
+on("print-current", "click", () => printLetters([displayedLetter()].filter(Boolean)));
 on("print-selected", "click", () => printLetters(letters.filter(({ key }) => selectedKeys.has(key))));
 on("print-all", "click", () => printLetters(letters));
 
@@ -500,13 +548,205 @@ async function teacherRequest(payload) {
     const options = payload ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }
       : { cache: "no-store" };
     const response = await fetch("/api/teacher", options);
-    if (response.status === 404) return { code: "api_missing" };
     const result = await response.json().catch(() => null);
-    return result?.ok && response.ok ? result : { code: result?.code ?? "api_unavailable" };
+    return result?.ok && response.ok ? result : { code: result?.code ?? (response.status === 404 ? "api_missing" : "api_unavailable") };
   } catch {
     return { code: "api_unavailable" };
   }
 }
+
+const sameVersion = (a, b) => a.id ? a.id === b.id && a.revision === b.revision : a.row === b.row;
+
+function versionDescription(version) {
+  const origin = { submission: "최초 제출", parent: "학부모 수정", teacher: "교사 수정" }[version.actor] ?? "기존 응답";
+  return [origin, guardianLabel(version), version.googleStatus === "accepted" ? "Google 설문 확인" : ""].filter(Boolean).join(" · ");
+}
+
+on("letter-history-toggle", "click", async () => {
+  const latest = currentLetter();
+  if (!latest) return;
+  const history = byId("letter-history");
+  if (!history.hidden) {
+    closeHistory();
+    showTeacherPreview(true);
+    return;
+  }
+
+  history.hidden = false;
+  byId("letter-history-toggle").setAttribute("aria-expanded", "true");
+  const sequence = ++historyGeneration;
+  let versions = csvVersions.get(latest.key) ?? [];
+  if (responseSource?.kind === "cloud") {
+    setStatus("history-status", "버전 기록을 불러오고 있습니다…");
+    const result = await teacherRequest({ action: "versions", id: latest.id });
+    if (sequence !== historyGeneration) return;
+    if (result.code === "login") {
+      lockTeacher("교사 로그인이 만료되었습니다. 다시 로그인해 주세요.");
+      return;
+    }
+    if (!result.ok) {
+      setStatus("history-status", result.code === "missing"
+        ? "이 편지 목록에 변경이 있었습니다. 받은 편지를 새로고침해 주세요."
+        : "버전 기록을 불러오지 못했습니다.", true);
+      return;
+    }
+    versions = result.versions.map(cloudLetter);
+  }
+  if (!versions.length || !sameVersion(versions[0], latest)) {
+    setStatus("history-status", "더 최근의 변경이 있습니다. 받은 편지를 새로고침해 주세요.");
+    return;
+  }
+  setStatus("history-status");
+  const list = byId("letter-versions");
+  list.replaceChildren(...versions.map((version, index) => {
+    const item = node("li");
+    const button = node("button", undefined, "version-button");
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(index === 0));
+    const time = node("strong", formatResponseTime(version.updatedAt ?? version.timestamp));
+    if (index === 0) time.append(node("span", "최신본", "version-count"));
+    button.append(time, node("span", versionDescription(version), "hint"));
+    button.addEventListener("click", () => {
+      viewedVersion = index === 0 ? undefined : version;
+      for (const entry of list.querySelectorAll("button")) entry.setAttribute("aria-pressed", String(entry === button));
+      setStatus("print-status");
+      showTeacherPreview(true);
+    });
+    item.append(button);
+    return item;
+  }));
+});
+
+const editDialog = byId("letter-edit-dialog");
+const deleteDialog = byId("letter-delete-dialog");
+const editForm = byId("letter-edit-form");
+const editSave = byId("letter-edit-save");
+const deleteConfirm = byId("letter-delete-confirm");
+const editInput = (name) => editForm.elements.namedItem(name);
+let editTarget;
+let deleteTarget;
+
+editInput("relationship").append(...RELATIONSHIPS.map((option) => new Option(option, option)));
+editInput("font").append(...FONTS.map(({ key, title }) => new Option(title, key)));
+editInput("paper").append(...PAPERS.map(({ key, title }) => new Option(title, key)));
+
+function syncEditOther() {
+  const other = editInput("relationship").value === "기타";
+  byId("edit-other-field").hidden = !other;
+  editInput("otherRelationship").required = other;
+  editInput("otherRelationship").disabled = !other;
+}
+editInput("relationship").addEventListener("change", syncEditOther);
+
+on("letter-edit-open", "click", () => {
+  const record = currentLetter();
+  if (responseSource?.kind !== "cloud" || !record || viewedVersion) return;
+  const entries = savedFormConfig();
+  editTarget = { record, entries };
+  const draft = styled(record);
+  editForm.reset();
+  for (const input of editForm.elements) {
+    if (input.name) input.value = draft[input.name] ?? "";
+  }
+  for (const name of ["classroom", "number"]) {
+    const required = Boolean((entries ?? record.formEntries ?? DEFAULT_ENTRIES)[name]);
+    byId("edit-" + name + "-field").hidden = !required && !record[name];
+    editInput(name).required = required;
+  }
+  syncEditOther();
+  setStatus("letter-edit-status");
+  editDialog.showModal();
+});
+
+on("letter-delete-open", "click", () => {
+  const record = currentLetter();
+  if (responseSource?.kind !== "cloud" || !record || viewedVersion) return;
+  deleteTarget = record;
+  byId("letter-delete-summary").textContent = record.studentId + " " + record.studentName + " 학생 · " + guardianLabel(record);
+  setStatus("letter-delete-status");
+  deleteDialog.showModal();
+});
+
+on("letter-edit-close", "click", () => { if (!editSave.disabled) editDialog.close(); });
+on("letter-delete-cancel", "click", () => { if (!deleteConfirm.disabled) deleteDialog.close(); });
+for (const [dialog, action] of [[editDialog, editSave], [deleteDialog, deleteConfirm]]) {
+  dialog.addEventListener("cancel", (event) => { if (action.disabled) event.preventDefault(); });
+}
+editDialog.addEventListener("close", () => {
+  editTarget = undefined;
+  editForm.reset();
+});
+deleteDialog.addEventListener("close", () => {
+  deleteTarget = undefined;
+  byId("letter-delete-summary").textContent = "";
+});
+
+function reportActionError(result, target, fallback) {
+  if (result.code === "login") {
+    lockTeacher("교사 로그인이 만료되었습니다. 다시 로그인해 주세요.");
+    return;
+  }
+  const messages = {
+    conflict: "다른 기기에서 먼저 수정했습니다. 편지 목록을 새로고침해 주세요.",
+    missing: "선택한 응답을 찾을 수 없습니다. 편지 목록을 새로고침해 주세요.",
+    invalid: "학번, 이름, 관계, 편지 내용과 보내는 분을 확인해 주세요.",
+  };
+  setStatus(target, messages[result.code] ?? loginMessages[result.code] ?? fallback, true);
+}
+
+editForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (editSave.disabled || !editTarget) return;
+  const { record, entries } = editTarget;
+  const letter = Object.fromEntries(new FormData(editForm));
+  const auth = authGeneration;
+  const inputs = [...editForm.elements].filter((control) => control.name && !control.disabled);
+  editSave.disabled = true;
+  inputs.forEach((input) => { input.disabled = true; });
+  setStatus("letter-edit-status", "수정본을 저장하고 Google 설문에 추가하고 있습니다…");
+  const result = await teacherRequest({ action: "edit", id: record.id, revision: record.revision, letter, entries });
+  editSave.disabled = false;
+  inputs.forEach((input) => { input.disabled = false; });
+  if (auth !== authGeneration) return;
+  if (!result.ok) {
+    reportActionError(result, "letter-edit-status", "수정본을 저장하지 못했습니다.");
+    return;
+  }
+
+  editDialog.close();
+  const next = cloudLetter(result.record);
+  overrides.delete(record.key);
+  if (next.key === record.key) next.versionCount = (record.versionCount ?? 1) + 1;
+  loadLetters([...letters.filter(({ id, key }) => id !== record.id && key !== next.key), next], responseSource, next.id);
+  await refreshCloud(next.id);
+  if (auth !== authGeneration) return;
+  const confirmed = result.record.googleStatus === "accepted";
+  setStatus("letter-action-status", confirmed
+    ? "수정본을 저장하고 Google 설문에 새 응답을 추가했습니다."
+    : "수정본을 웹앱에 저장했습니다. Google 설문 응답의 추가 여부를 확인하지 못했습니다.", !confirmed);
+});
+
+on("letter-delete-confirm", "click", async () => {
+  if (deleteConfirm.disabled || !deleteTarget) return;
+  const { id, revision } = deleteTarget;
+  const auth = authGeneration;
+  deleteConfirm.disabled = true;
+  setStatus("letter-delete-status", "편지를 삭제하고 있습니다…");
+  const result = await teacherRequest({ action: "delete", id, revision });
+  deleteConfirm.disabled = false;
+  if (auth !== authGeneration) return;
+  if (!result.ok) {
+    reportActionError(result, "letter-delete-status", "편지를 삭제하지 못했습니다.");
+    return;
+  }
+
+  deleteDialog.close();
+  loadLetters(letters.filter((letter) => letter.id !== id), responseSource);
+  const refreshed = await refreshCloud();
+  if (auth !== authGeneration) return;
+  if (letters.length) setStatus("letter-action-status", "선택한 응답과 수정 이력을 삭제했습니다.");
+  else if (refreshed) setStatus("cloud-status", "편지를 삭제했습니다. 접수된 편지 0건");
+});
 
 function lockTeacher(message = "") {
   authGeneration += 1;
@@ -518,6 +758,8 @@ function lockTeacher(message = "") {
   importedCsv = undefined;
   if (rosterDialog.open) rosterDialog.close();
   if (settingsDialog.open) settingsDialog.close();
+  if (editDialog.open) editDialog.close();
+  if (deleteDialog.open) deleteDialog.close();
   byId("roster-input").value = "";
   byId("column-map").hidden = true;
   byId("column-fields").replaceChildren();
@@ -540,7 +782,7 @@ function earlierRoster() {
   }
 }
 
-async function refreshCloud() {
+async function refreshCloud(focusId) {
   const generation = ++cloudGeneration;
   const auth = authGeneration;
   const button = byId("cloud-refresh");
@@ -581,10 +823,11 @@ async function refreshCloud() {
   }
   byId("teacher-login").hidden = true;
   byId("teacher-dashboard-content").hidden = false;
-  loadLetters(data.letters.map((record) => ({ ...record.letter, key: record.id })), { kind: "cloud" });
+  loadLetters(data.letters.map(cloudLetter), { kind: "cloud" }, focusId);
   const unconfirmed = data.letters.filter(({ googleStatus }) => googleStatus !== "accepted").length;
   setStatus("cloud-status", "접수된 편지 " + data.letters.length + "건" +
     (unconfirmed ? " · Google 설문 사본 미확인 " + unconfirmed + "건" : ""));
+  return true;
 }
 
 const loginMessages = {
@@ -625,7 +868,7 @@ on("teacher-logout", "click", async () => {
   if (result.ok) lockTeacher();
   else setStatus("cloud-status", "로그아웃을 확인할 수 없습니다. 다시 시도해 주세요.", true);
 });
-on("cloud-refresh", "click", refreshCloud);
+on("cloud-refresh", "click", () => refreshCloud());
 
 export function startTeacherMode(onFormConfigChange) {
   onConfigChange = onFormConfigChange;

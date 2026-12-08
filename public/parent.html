@@ -87,6 +87,10 @@
             <label class="relationship-field" id="other-relationship-field" hidden>관계 직접 입력 <span aria-hidden="true">*</span>
               <input type="text" name="otherRelationship" maxlength="50" placeholder="예: 할머니" disabled>
             </label>
+            <label class="recipient-field">받는 이 <span class="optional">선택</span>
+              <input type="text" name="recipient" maxlength="80" placeholder="예: 사랑하는 ○○에게" aria-describedby="recipient-hint">
+              <span class="hint" id="recipient-hint">편지의 첫 줄에 들어갑니다. 명렬과 같은 이름은 성을 떼고 표시합니다.</span>
+            </label>
             <label id="body-field">편지 내용 <span aria-hidden="true">*</span>
               <textarea name="body" rows="7" maxlength="4000" class="note-paper" required></textarea>
             </label>

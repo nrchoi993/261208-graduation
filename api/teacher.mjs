@@ -1,6 +1,8 @@
+import { DEFAULT_ENTRIES, normalizeConfig } from "../public/model.mjs";
 import { SetupError, json, readJson } from "../server/http.mjs";
+import { mirrorLetter, validLetter } from "../server/letters.mjs";
 import { checkAttempts, verifyPassword, sessionCookie, clearSessionCookie, clearAttempts, teacherAuthenticated } from "../server/teacher-auth.mjs";
-import { listLetters, readRoster, saveRoster } from "../server/store.mjs";
+import { deleteLetter, letterIdOK, listLetters, listVersions, readActiveLetter, readRoster, saveRoster, teacherLetter, updateLetter } from "../server/store.mjs";
 import { parseRoster, formatRoster } from "../public/roster.mjs";
 
 function normalizeRoster(value) {
@@ -16,6 +18,10 @@ function normalizeRoster(value) {
     return null;
   }
 }
+
+const invalid = () => json(400, { ok: false, code: "invalid" });
+const missing = () => json(404, { ok: false, code: "missing" });
+const conflict = () => json(409, { ok: false, code: "conflict" });
 
 export default {
   async fetch(request) {
@@ -41,13 +47,36 @@ export default {
       }
       if (payload.action === "logout") return json(200, { ok: true }, { "Set-Cookie": clearSessionCookie() });
       if (!teacherAuthenticated(request)) return json(401, { ok: false, code: "login" });
-      if (payload.action !== "roster" || !Number.isSafeInteger(payload.revision) || payload.revision < 0) {
-        return json(400, { ok: false, code: "invalid" });
+      const { action, id, revision } = payload;
+      if (action === "roster") {
+        if (!Number.isSafeInteger(revision) || revision < 0) return invalid();
+        const students = normalizeRoster(payload.students);
+        if (!students) return invalid();
+        const saved = await saveRoster(students, revision);
+        return saved ? json(200, { ok: true, roster: saved }) : conflict();
       }
-      const students = normalizeRoster(payload.students);
-      if (!students) return json(400, { ok: false, code: "invalid" });
-      const saved = await saveRoster(students, payload.revision);
-      return saved ? json(200, { ok: true, roster: saved }) : json(409, { ok: false, code: "conflict" });
+      if (!letterIdOK(id)) return invalid();
+      if (action === "versions") {
+        const versions = await listVersions(id);
+        return versions ? json(200, { ok: true, versions }) : missing();
+      }
+      if (!Number.isSafeInteger(revision) || revision < 1) return invalid();
+      if (action === "delete") {
+        const result = await deleteLetter(id, revision);
+        if (result === "conflict") return conflict();
+        return Number(result) === 1 ? json(200, { ok: true }) : missing();
+      }
+      if (action !== "edit") return invalid();
+      const current = await readActiveLetter(id);
+      if (!current) return missing();
+      const entries = payload.entries ? normalizeConfig(payload.entries) : current.formEntries ?? DEFAULT_ENTRIES;
+      const letter = entries && validLetter(payload.letter, entries);
+      if (!letter) return invalid();
+      const saved = await updateLetter(current, revision, letter, entries, "teacher");
+      if (saved === "conflict") return conflict();
+      if (!saved) return missing();
+      const googleStatus = await mirrorLetter(saved);
+      return json(200, { ok: true, record: teacherLetter({ ...saved, googleStatus }) });
     } catch (error) {
       const code = error instanceof SetupError ? error.code : "setup";
       console.warn("Teacher API setup:", code);

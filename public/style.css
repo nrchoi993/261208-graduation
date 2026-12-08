@@ -101,6 +101,8 @@ h3 { font-size: 1.03rem; letter-spacing: -.025em; line-height: 1.45; }
 .button.primary:hover:not(:disabled) { background: var(--green-hover); }
 .button.quiet { color: var(--green); background: var(--panel); border-color: #d5d5c8; }
 .button.quiet:hover:not(:disabled) { background: #f0f3eb; border-color: #b6c1b1; }
+.button.danger { color: #943e37; background: #fbf0ed; border-color: #e0c2bc; }
+.button.danger:hover:not(:disabled) { background: #f5e2df; border-color: #c99e96; }
 .button.plain { color: var(--green); background: transparent; }
 .button.plain:hover:not(:disabled) { background: #edf0e8; }
 .parent-view { padding-top: 32px; }
@@ -316,6 +318,9 @@ legend { padding: 0; font-weight: 700; font-size: .91rem; margin-bottom: 7px; }
   border-radius: 2px;
 }
 .submit-area { margin-top: 19px; }
+.optional { font-size: .76rem; font-weight: 400; color: var(--muted); }
+.recipient-field { margin-bottom: 15px; }
+.recipient-field > .hint { display: block; margin-top: 4px; color: var(--muted); font-weight: 400; }
 .submit-area .actions { margin-top: 9px; }
 .status { color: #3f5a48; font-size: .87rem; line-height: 1.6; }
 .status:empty { display: none; }
@@ -506,6 +511,39 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--green); 
   overflow-wrap: anywhere;
 }
 .letter-row button span { font-size: .83rem; color: var(--muted); }
+.version-count, .letter-row button .version-count {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #ebe8de;
+  color: #565e50;
+  font-size: .73rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.letter-management { margin-bottom: 12px; }
+.letter-management .status { margin-top: 7px; }
+.letter-history { margin-top: 9px; border: 1px solid #e6e0d5; border-radius: 9px; }
+.letter-history > .status { padding: 0 9px 7px; }
+.version-list { max-height: 190px; overflow: auto; margin: 0; padding: 4px; list-style: none; }
+.version-list:empty { display: none; }
+.version-list li + li { margin-top: 3px; }
+.version-button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.version-button strong { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+.version-button:hover, .version-button[aria-pressed="true"] { background: #eff2e9; border-color: #d7ded1; }
 .letter-rows > p { padding: 12px 0; }
 .teacher-styles { padding-top: 15px; }
 .teacher-print { margin-top: 13px; }
@@ -537,6 +575,11 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--green); 
 .input-actions input { flex: 1; }
 .input-actions .button { flex: none; }
 .settings-inner .status, .settings-inner .actions { margin-top: 9px; }
+.letter-edit-form, .edit-field-grid { display: grid; gap: 11px; }
+.letter-edit-form { margin-top: 14px; }
+.edit-field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.edit-field-grid label { min-width: 0; }
+#letter-delete-summary { margin: 10px 0 6px; overflow-wrap: anywhere; }
 .share-settings { border-top: 1px solid var(--stroke); margin-top: 15px; padding-top: 13px; }
 .share-settings .hint { margin: 4px 0 7px; }
 .site-footer { padding-block: 24px; color: var(--muted); font-family: var(--serif); font-size: .87rem; }
@@ -588,6 +631,7 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--green); 
 @media (max-width: 340px) {
   .panel { padding: 12px; }
   .student-grid { grid-template-columns: 1fr; }
+  .edit-field-grid { grid-template-columns: 1fr; }
   .paper-card .choice-label { font-size: .74rem; }
   .paper-card img { height: 44px; }
 }
@@ -595,10 +639,10 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--green); 
   *, *::before, *::after { transition: none !important; }
 }
 @page { margin: 0; }
-@page letter-square { size: 132mm 132mm; }
-@page letter-portrait { size: 153mm 204mm; }
-@page letter-tall { size: 144mm 256mm; }
-@page letter-a4 { size: A4 portrait; }
+@page letter-square { size: 180mm 180mm; }
+@page letter-portrait { size: 180mm 240mm; }
+@page letter-a4 { size: 180mm 254.5714mm; }
+@page letter-stock-a4 { size: A4 portrait; }
 @media print {
   html, body { background: #fff; padding: 0; margin: 0; min-width: 0; }
   #interface, #measure-root, .settings-dialog { display: none !important; }
@@ -610,16 +654,15 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--green); 
   .letter-print-page:last-child { break-after: auto; }
   .letter-print-page[data-layout="square"] { page: letter-square; }
   .letter-print-page[data-layout="portrait"] { page: letter-portrait; }
-  .letter-print-page[data-layout="tall"] { page: letter-tall; }
   .letter-print-page[data-layout="a4"] { page: letter-a4; }
   .letter-print-page[data-layout="a4-dense"] { page: letter-a4; }
   #print-root .letter-sheet { height: calc(var(--letter-height) - .2mm); }
   #print-root.print-on-a4 .letter-print-page {
-    page: letter-a4;
+    page: letter-stock-a4;
     width: 210mm;
     height: 296.8mm;
     display: grid;
     place-items: center;
   }
-  .print-on-a4 .letter-print-page:not([data-layout^="a4"]) .letter-sheet { outline: .2mm dashed #a39e96; }
+  .print-on-a4 .letter-print-page .letter-sheet { outline: .2mm dashed #a39e96; }
 }

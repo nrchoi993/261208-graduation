@@ -88,6 +88,10 @@
             <label class="relationship-field" id="other-relationship-field" hidden>관계 직접 입력 <span aria-hidden="true">*</span>
               <input type="text" name="otherRelationship" maxlength="50" placeholder="예: 할머니" disabled>
             </label>
+            <label class="recipient-field">받는 이 <span class="optional">선택</span>
+              <input type="text" name="recipient" maxlength="80" placeholder="예: 사랑하는 ○○에게" aria-describedby="recipient-hint">
+              <span class="hint" id="recipient-hint">편지의 첫 줄에 들어갑니다. 명렬과 같은 이름은 성을 떼고 표시합니다.</span>
+            </label>
             <label id="body-field">편지 내용 <span aria-hidden="true">*</span>
               <textarea name="body" rows="7" maxlength="4000" class="note-paper" required></textarea>
             </label>
@@ -249,11 +253,23 @@
                 <div><h2 id="teacher-preview-title">인쇄 미리보기</h2><p class="hint" id="teacher-preview-caption"></p></div>
                 <span class="size-tag" id="teacher-size-tag" hidden></span>
               </div>
+              <div class="letter-management" id="letter-management" hidden>
+                <div class="actions">
+                  <button class="button small quiet" id="letter-history-toggle" type="button" aria-expanded="false" aria-controls="letter-history">버전 기록</button>
+                  <button class="button small quiet" id="letter-edit-open" type="button">편지 수정</button>
+                  <button class="button small danger" id="letter-delete-open" type="button">삭제</button>
+                </div>
+                <div id="letter-history" class="letter-history" hidden>
+                  <p class="status" id="history-status" role="status"></p>
+                  <ul class="version-list" id="letter-versions" aria-label="편지 버전 목록"></ul>
+                </div>
+                <p id="letter-action-status" class="status" role="status"></p>
+              </div>
               <div class="preview-stage" id="teacher-preview-stage"></div>
               <label class="print-paper-option">출력 용지
                 <select id="print-paper">
-                  <option value="letter">편지지 크기 그대로</option>
                   <option value="a4">A4에 배치</option>
+                  <option value="letter">편지지 크기 그대로</option>
                 </select>
               </label>
               <div class="actions teacher-print">
@@ -299,7 +315,7 @@
           <datalist id="discovered-entries"></datalist>
           <ul id="entry-examples" class="entry-examples" hidden></ul>
           <div id="entry-fields" class="column-fields"></div>
-          <p class="hint">학번, 이름, 관계, 내용에 설문 문항 번호를 연결합니다. 보내는 분, 편지지, 글꼴은 전용 문항이 없으면 내용 끝에 저장됩니다.</p>
+          <p class="hint">학번, 이름, 관계, 내용에 설문 문항 번호를 연결합니다. 받는 이, 보내는 분, 편지지, 글꼴은 편지 내용과 함께 기록됩니다.</p>
           <div class="actions">
             <button id="save-config" type="button" class="button primary">연결 저장</button>
             <button id="clear-config" type="button" class="button quiet">기본 연결 복원</button>
@@ -324,6 +340,48 @@
           <label for="roster-file" class="button quiet file-button">명렬 CSV 읽기
             <input type="file" id="roster-file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain">
           </label>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="letter-edit-dialog" class="settings-dialog" aria-labelledby="letter-edit-title">
+      <div class="settings-inner">
+        <div class="panel-heading">
+          <h2 id="letter-edit-title">편지 수정</h2>
+          <button type="button" class="button small quiet" id="letter-edit-close">닫기</button>
+        </div>
+        <p class="hint">수정 전 내용은 버전 기록에 남습니다. 수정본은 Google 설문에 새 응답으로 추가됩니다.</p>
+        <form id="letter-edit-form" class="letter-edit-form">
+          <div class="edit-field-grid">
+            <label>학생 학번 <input name="studentId" maxlength="20" inputmode="numeric" required></label>
+            <label>학생 이름 <input name="studentName" maxlength="35" required></label>
+            <label id="edit-classroom-field" hidden>반 <input name="classroom" maxlength="20"></label>
+            <label id="edit-number-field" hidden>번호 <input name="number" maxlength="12"></label>
+          </div>
+          <div class="edit-field-grid">
+            <label>학생과의 관계 <select name="relationship" required></select></label>
+            <label id="edit-other-field" hidden>관계 직접 입력 <input name="otherRelationship" maxlength="50"></label>
+          </div>
+          <label>받는 이 <span class="optional">선택</span> <input name="recipient" maxlength="80" placeholder="예: 사랑하는 ○○에게"></label>
+          <label>편지 내용 <textarea name="body" rows="7" maxlength="4000" class="note-paper" required></textarea></label>
+          <label>보내는 분 <input name="sender" maxlength="60" required></label>
+          <div class="edit-field-grid">
+            <label>글꼴 <select name="font" required></select></label>
+            <label>편지지 <select name="paper" required></select></label>
+          </div>
+          <p id="letter-edit-status" class="status" role="status"></p>
+          <div class="actions"><button class="button primary" id="letter-edit-save" type="submit">수정본 저장</button></div>
+        </form>
+      </div>
+    </dialog>
+    <dialog id="letter-delete-dialog" class="settings-dialog" aria-labelledby="letter-delete-title" aria-describedby="letter-delete-summary">
+      <div class="settings-inner">
+        <div class="panel-heading"><h2 id="letter-delete-title">편지를 삭제할까요?</h2></div>
+        <p id="letter-delete-summary"></p>
+        <p class="hint">선택한 응답과 수정 이력이 웹앱에서 삭제됩니다. Google 설문 사본은 설문 관리 화면에서 관리할 수 있습니다.</p>
+        <p id="letter-delete-status" class="status" role="status"></p>
+        <div class="actions">
+          <button class="button quiet" type="button" id="letter-delete-cancel" autofocus>취소</button>
+          <button class="button danger" type="button" id="letter-delete-confirm">삭제하기</button>
         </div>
       </div>
     </dialog>
