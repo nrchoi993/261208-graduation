@@ -1,10 +1,10 @@
 import { DEFAULT_FONT, DEFAULT_PAPER, FONTS, PAPERS, letterHeading } from "./model.mjs";
-import { DENSE_A4, LETTER_LAYOUTS, chooseLetterFormat, textInsets, artworkFor } from "./letter-layout.mjs";
+import { LETTER_LAYOUTS, chooseLetterFormat, compactLetterFormat, textInsets, artworkFor } from "./letter-layout.mjs";
 
 const MAX_BODY_PT = 16;
-const MIN_BODY_PT = 11.5;
-const MIN_ONE_PAGE_PT = 9.5;
+const MIN_BODY_PT = 6.5;
 const A4 = LETTER_LAYOUTS.at(-1);
+const FIT_PADDING = 3;
 
 const make = (tag, className, value) => {
   const element = document.createElement(tag);
@@ -45,6 +45,7 @@ function applySheetSize(sheet, paper, layout, bodyPt) {
   sheet.style.setProperty("--letter-side", layout.side ?? "12%");
   sheet.style.setProperty("--letter-line-height", layout.lineHeight ?? 1.88);
   sheet.style.setProperty("--letter-body-size", bodyPt + "pt");
+  sheet.style.setProperty("--letter-address-size", Math.min(18, bodyPt + 2) + "pt");
 }
 
 function makeSheet({ font, paper, layout, bodyPt, artUrl }) {
@@ -79,117 +80,111 @@ function fillSheet(nodes, page) {
   nodes.signature.hidden = !page.from;
 }
 
-const segmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("ko", { granularity: "grapheme" }) : null;
-
-function boundaries(text) {
-  if (segmenter) return [...Array.from(segmenter.segment(text), (part) => part.index), text.length];
-  let offset = 0;
-  return [0, ...Array.from(text, (character) => {
-    offset += character.length;
-    return offset;
-  })];
-}
-
-export function partitionLetter({ to, body, from }, fits) {
-  const offsets = boundaries(body);
-  const count = offsets.length - 1;
-  const pages = [];
-  let start = 0;
-  do {
-    const heading = pages.length === 0 ? to : "";
-    const lastPage = { to: heading, body: body.slice(offsets[start]), from };
-    if (fits(lastPage) || count - start <= 1) {
-      pages.push(lastPage);
-      break;
+function chooseBodySize(fitsAtSize, minimum) {
+  let best;
+  let low = minimum * 4;
+  let high = MAX_BODY_PT * 4;
+  while (low <= high) {
+    const step = Math.floor((low + high) / 2);
+    if (fitsAtSize(step / 4)) {
+      best = step / 4;
+      low = step + 1;
+    } else {
+      high = step - 1;
     }
-
-    let low = start + 1;
-    let high = count - 1;
-    let end = low;
-    while (low <= high) {
-      const middle = Math.floor((low + high) / 2);
-      if (fits({ to: heading, body: body.slice(offsets[start], offsets[middle]), from: "" })) {
-        end = middle;
-        low = middle + 1;
-      } else {
-        high = middle - 1;
-      }
-    }
-    // Use a nearby line or word boundary when one falls within the page.
-    const windowStart = Math.max(start + 1, end - Math.min(42, Math.floor((end - start) / 9)));
-    for (let index = end; index >= windowStart; index -= 1) {
-      if (/\s/u.test(body.slice(offsets[index - 1], offsets[index]))) {
-        end = index;
-        break;
-      }
-    }
-    pages.push({ to: heading, body: body.slice(offsets[start], offsets[end]), from: "" });
-    start = end;
-  } while (start < count);
-  return pages;
-}
-
-export function chooseBodySize(fitsAtSize, minimum = MIN_BODY_PT) {
-  for (let size = MAX_BODY_PT; size > minimum; size -= 0.5) {
-    if (fitsAtSize(size)) return size;
   }
-  return minimum;
+  return best;
+}
+
+function compactEmptyLines(text) {
+  return text.replace(/^(?:[ \t]*\n)+|(?:\n[ \t]*)+$/gu, "").replace(/\n(?:[ \t]*\n)+/gu, "\n");
+}
+
+function fitFlowScale(measure) {
+  const available = measure.text.clientHeight - FIT_PADDING;
+  let best = Math.min(1, available / measure.flow.getBoundingClientRect().height);
+  let high = 1;
+  for (let attempt = 0; attempt < 14; attempt += 1) {
+    const scale = (best + high) / 2;
+    measure.flow.style.width = 100 / scale + "%";
+    if (measure.flow.getBoundingClientRect().height * scale <= available) best = scale;
+    else high = scale;
+  }
+  measure.flow.style.width = 100 / best + "%";
+  return best;
 }
 
 export async function planLetter(letter, measureRoot) {
-  const format = { ...formatSpec(letter), layout: A4, bodyPt: MAX_BODY_PT };
-  const to = letterHeading(letter);
-  const from = letter.sender;
-  const fontLoaded = await loadFont(format.font, to + letter.body + from);
+  const format = { ...formatSpec(letter), layout: A4, bodyPt: MAX_BODY_PT, scale: 1 };
+  const page = { to: letterHeading(letter), from: letter.sender ?? "", body: (letter.body ?? "").replace(/\r\n?/gu, "\n") };
+  const fontLoaded = await loadFont(format.font, page.to + page.body + page.from);
   const measure = makeSheet(format);
-  measureRoot.replaceChildren(measure.sheet);
-
-  const fits = (page) => {
-    fillSheet(measure, page);
-    return measure.flow.getBoundingClientRect().height + 2 <= measure.text.clientHeight;
-  };
-  let pages;
+  measureRoot.append(measure.sheet);
   try {
-    const page = { to, from, body: letter.body };
+    fillSheet(measure, page);
+    const fits = () => measure.flow.getBoundingClientRect().height + FIT_PADDING <= measure.text.clientHeight;
     const fitsAtSize = (layout, size) => {
       applySheetSize(measure.sheet, format.paper, layout, size);
-      return fits(page);
+      return fits();
     };
-    format.layout = chooseLetterFormat(fitsAtSize);
-    let minimum = MIN_BODY_PT;
-    if (!fitsAtSize(format.layout, minimum)) {
-      format.layout = DENSE_A4;
-      if (fitsAtSize(DENSE_A4, MIN_ONE_PAGE_PT)) minimum = MIN_ONE_PAGE_PT;
+    const normal = LETTER_LAYOUTS.find(({ key }) => key === letter.size) ?? chooseLetterFormat(fitsAtSize);
+    const layouts = [normal, compactLetterFormat(normal), compactLetterFormat(normal, true)];
+    for (let index = 0; index < layouts.length; index += 1) {
+      format.layout = layouts[index];
+      format.bodyPt = chooseBodySize((size) => fitsAtSize(format.layout, size), [11.5, 9.5, MIN_BODY_PT][index]);
+      if (format.bodyPt) break;
     }
-    format.bodyPt = chooseBodySize((size) => fitsAtSize(format.layout, size), minimum);
+    if (!format.bodyPt) {
+      const compactBody = compactEmptyLines(page.body);
+      if (compactBody !== page.body) {
+        page.body = compactBody;
+        fillSheet(measure, page);
+        format.bodyPt = chooseBodySize((size) => fitsAtSize(format.layout, size), MIN_BODY_PT);
+      }
+    }
+    format.bodyPt ??= MIN_BODY_PT;
     applySheetSize(measure.sheet, format.paper, format.layout, format.bodyPt);
+
+    if (!fits()) {
+      format.scale = fitFlowScale(measure);
+    } else {
+      const lineGap = format.bodyPt * (format.layout.lineHeight ?? 1.88) * 25.4 / 72;
+      const spacious = { ...format.layout, gap: Math.max(format.layout.gap, lineGap) };
+      if (fitsAtSize(spacious, format.bodyPt)) format.layout = spacious;
+      else applySheetSize(measure.sheet, format.paper, format.layout, format.bodyPt);
+    }
+
     const bounds = measure.text.getBoundingClientRect();
     const sheet = measure.sheet.getBoundingClientRect();
-    pages = partitionLetter(page, fits).map((part) => {
-      fillSheet(measure, part);
-      const textHeight = measure.flow.getBoundingClientRect().height;
-      // Center the letter on the sheet, within the area clear of illustrations.
-      const centered = sheet.top + (sheet.height - textHeight) / 2 - bounds.top;
-      const offset = Math.max(0, Math.min(centered, bounds.height - textHeight - 1));
-      return { ...part, offset };
-    });
+    const textHeight = measure.flow.getBoundingClientRect().height * format.scale;
+    const centered = sheet.top + (sheet.height - textHeight) / 2 - bounds.top;
+    page.offset = Math.max(0, Math.min(centered, bounds.height - textHeight - FIT_PADDING));
   } finally {
-    measureRoot.replaceChildren();
+    measure.sheet.remove();
   }
   format.artUrl = await artworkFor(format.paper, format.layout);
-  return { format, fontLoaded, pages };
+  return { format, fontLoaded, page };
 }
 
 export function renderSheet(format, page) {
   const nodes = makeSheet(format);
   fillSheet(nodes, page);
   nodes.flow.style.marginTop = (page.offset ?? 0) + "px";
+  if (format.scale < 1) {
+    nodes.flow.style.width = 100 / format.scale + "%";
+    nodes.flow.style.transform = "scale(" + format.scale + ")";
+  }
   return nodes.sheet;
+}
+
+export function bodySizeLabel({ bodyPt, scale }) {
+  return (Math.round(bodyPt * scale * 100) / 100).toLocaleString("ko-KR") + "pt";
 }
 
 export function renderPrintPage(format, page) {
   const wrapper = make("div", "letter-print-page");
   wrapper.dataset.layout = format.layout.key;
+  wrapper.style.setProperty("--letter-height", format.layout.height + "mm");
   wrapper.append(renderSheet(format, page));
   return wrapper;
 }
@@ -199,22 +194,10 @@ export class SheetPreview {
     this.stage = stage;
     this.viewport = make("div", "preview-viewport");
     this.pageFrame = make("div", "preview-page-frame");
-    this.controls = make("div", "preview-controls");
-    this.previous = make("button", "button quiet", "이전");
-    this.next = make("button", "button quiet", "다음");
-    this.indicator = make("span", "hint");
-    this.indicator.setAttribute("aria-live", "polite");
-    this.previous.type = "button";
-    this.next.type = "button";
     this.viewport.append(this.pageFrame);
-    this.controls.append(this.previous, this.indicator, this.next);
-    stage.replaceChildren(this.viewport, this.controls);
-    this.controls.hidden = true;
-    this.index = 0;
+    stage.replaceChildren(this.viewport);
     this.resize = new ResizeObserver(() => this.scalePage());
     this.resize.observe(this.pageFrame);
-    this.previous.addEventListener("click", () => this.go(-1));
-    this.next.addEventListener("click", () => this.go(1));
   }
 
   scalePage() {
@@ -223,25 +206,10 @@ export class SheetPreview {
     this.pageFrame.style.setProperty("--preview-scale", this.pageFrame.clientWidth / sheet.offsetWidth);
   }
 
-  update(layout, resetPage) {
-    this.layout = layout;
-    this.index = resetPage ? 0 : Math.min(this.index, layout.pages.length - 1);
-    this.render();
-  }
-
-  go(delta) {
-    this.index = Math.min(Math.max(this.index + delta, 0), this.layout.pages.length - 1);
-    this.render();
-  }
-
-  render() {
-    const { width, height } = this.layout.format.layout;
+  update({ format, page }) {
+    const { width, height } = format.layout;
     this.pageFrame.style.aspectRatio = width + " / " + height;
-    this.pageFrame.replaceChildren(renderSheet(this.layout.format, this.layout.pages[this.index]));
+    this.pageFrame.replaceChildren(renderSheet(format, page));
     this.scalePage();
-    this.controls.hidden = this.layout.pages.length < 2;
-    this.indicator.textContent = (this.index + 1) + " / " + this.layout.pages.length + "장";
-    this.previous.disabled = this.index === 0;
-    this.next.disabled = this.index === this.layout.pages.length - 1;
   }
 }

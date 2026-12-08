@@ -70,7 +70,8 @@ export default {
       const current = await readActiveLetter(id);
       if (!current) return missing();
       const entries = payload.entries ? normalizeConfig(payload.entries) : current.formEntries ?? DEFAULT_ENTRIES;
-      const letter = entries && validLetter(payload.letter, entries);
+      const size = payload.letter?.size ?? current.letter.size;
+      const letter = entries && validLetter({ ...payload.letter, size }, entries);
       if (!letter) return invalid();
       const saved = await updateLetter(current, revision, letter, entries, "teacher");
       if (saved === "conflict") return conflict();

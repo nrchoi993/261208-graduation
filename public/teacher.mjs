@@ -1,5 +1,6 @@
-import { FORM_URL, FIELD_DEFS, CSV_FIELDS, DEFAULT_ENTRIES, FONTS, PAPERS, RELATIONSHIPS, readPrefill, normalizeConfig, encodeConfig, parseCsv, guessColumns, lettersFromRows } from "./model.mjs";
-import { planLetter, renderPrintPage, SheetPreview } from "./printing.mjs";
+import { FORM_URL, FIELD_DEFS, CSV_FIELDS, DEFAULT_ENTRIES, FONTS, PAPERS, RELATIONSHIPS, LETTER_SIZES, readPrefill, normalizeConfig, encodeConfig, parseCsv, guessColumns, lettersFromRows } from "./model.mjs";
+import { bodySizeLabel, planLetter, renderPrintPage, SheetPreview } from "./printing.mjs";
+import { downloadPng, letterPng } from "./letter-image.mjs";
 import { parseRoster, formatRoster, guardianLabel, matchRoster, matchesRosterName, studentKey } from "./roster.mjs";
 import { responseTime, formatResponseTime } from "./response-time.mjs";
 import { byId, on, node, setStatus, createStyles, copyText, sample, savedFormConfig, saveFormConfig, showLayoutSize } from "./ui.mjs";
@@ -142,7 +143,7 @@ function selectLetter(key) {
   closeHistory();
   setStatus("letter-action-status");
   setStatus("print-status");
-  showTeacherPreview(true);
+  showTeacherPreview();
 }
 
 async function fileText(file) {
@@ -358,7 +359,7 @@ function refreshCurrentRow() {
   }
 }
 
-async function showTeacherPreview(resetPage = false) {
+async function showTeacherPreview() {
   const selected = displayedLetter();
   if (!selected) return;
   const stamp = ++teacherStamp;
@@ -375,10 +376,10 @@ async function showTeacherPreview(resetPage = false) {
   byId("reset-style").disabled = !overrides.has(currentKey);
   const layout = await planLetter(letter, measureRoot);
   if (stamp !== teacherStamp) return;
-  teacherPreview.update(layout, resetPage);
+  teacherPreview.update(layout);
   showLayoutSize("teacher-size-tag", layout.format.layout);
   byId("teacher-preview-caption").textContent = letter.studentName + " · " + guardianLabel(letter) + " · " +
-    layout.pages.length + "장 · 본문 " + layout.format.bodyPt + "pt" + (viewedVersion ? " · 이전 버전" : "");
+    "1장 · 본문 " + bodySizeLabel(layout.format) + (viewedVersion ? " · 이전 버전" : "");
   byId("teacher-preview-tip").textContent = layout.fontLoaded
     ? "A4에 배치하면 세 비율 모두 180mm 폭으로 출력됩니다."
     : "선택한 글꼴을 불러올 수 없어 기본 글꼴로 표시합니다.";
@@ -409,7 +410,7 @@ function loadLetters(records, source, focusId) {
   setStatus("letter-action-status");
   refreshRoster();
   renderRows();
-  showTeacherPreview(true);
+  showTeacherPreview();
 }
 
 function addCsvControls(headers, columns) {
@@ -507,7 +508,7 @@ on("select-visible", "change", (event) => {
 });
 on("reset-style", "click", () => {
   overrides.delete(currentKey);
-  showTeacherPreview(true);
+  showTeacherPreview();
 });
 
 let printing = false;
@@ -522,7 +523,7 @@ async function printLetters(records) {
     printRoot.classList.toggle("print-on-a4", useA4);
     const layouts = await Promise.all(records.map((record) => planLetter(styled(record), measureRoot)));
     if (auth !== authGeneration) return;
-    const sheets = layouts.flatMap(({ format, pages }) => pages.map((page) => renderPrintPage(format, page)));
+    const sheets = layouts.map(({ format, page }) => renderPrintPage(format, page));
     printRoot.replaceChildren(...sheets);
     await Promise.all([...printRoot.querySelectorAll("img")].map((image) => image.decode()));
     if (auth !== authGeneration) return;
@@ -541,6 +542,27 @@ window.addEventListener("afterprint", () => byId("print-root").replaceChildren()
 on("print-current", "click", () => printLetters([displayedLetter()].filter(Boolean)));
 on("print-selected", "click", () => printLetters(letters.filter(({ key }) => selectedKeys.has(key))));
 on("print-all", "click", () => printLetters(letters));
+
+on("save-png", "click", async (event) => {
+  const button = event.currentTarget;
+  const record = displayedLetter();
+  if (!record || button.disabled) return;
+  const auth = authGeneration;
+  button.disabled = true;
+  setStatus("print-status", "편지 이미지를 준비하고 있습니다.");
+  try {
+    const plan = await planLetter(styled(record), measureRoot);
+    const image = await letterPng(plan, measureRoot);
+    if (auth === authGeneration) {
+      downloadPng(image, record);
+      setStatus("print-status", "현재 편지의 PNG 다운로드를 시작했습니다.");
+    }
+  } catch {
+    if (auth === authGeneration) setStatus("print-status", "PNG 파일을 만들지 못했습니다. 다시 시도해 주세요.", true);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 
 async function teacherRequest(payload) {
@@ -568,7 +590,7 @@ on("letter-history-toggle", "click", async () => {
   const history = byId("letter-history");
   if (!history.hidden) {
     closeHistory();
-    showTeacherPreview(true);
+    showTeacherPreview();
     return;
   }
 
@@ -610,7 +632,7 @@ on("letter-history-toggle", "click", async () => {
       viewedVersion = index === 0 ? undefined : version;
       for (const entry of list.querySelectorAll("button")) entry.setAttribute("aria-pressed", String(entry === button));
       setStatus("print-status");
-      showTeacherPreview(true);
+      showTeacherPreview();
     });
     item.append(button);
     return item;
@@ -623,12 +645,26 @@ const editForm = byId("letter-edit-form");
 const editSave = byId("letter-edit-save");
 const deleteConfirm = byId("letter-delete-confirm");
 const editInput = (name) => editForm.elements.namedItem(name);
+const editPreview = new SheetPreview(byId("edit-preview-stage"));
+const editShowOriginal = byId("edit-show-original");
 let editTarget;
 let deleteTarget;
+let editPreviewSequence = 0;
+let editPreviewTimer;
 
 editInput("relationship").append(...RELATIONSHIPS.map((option) => new Option(option, option)));
 editInput("font").append(...FONTS.map(({ key, title }) => new Option(title, key)));
 editInput("paper").append(...PAPERS.map(({ key, title }) => new Option(title, key)));
+for (const { key, label } of LETTER_SIZES) {
+  const choice = node("label", undefined, "choice");
+  const radio = node("input");
+  radio.type = "radio";
+  radio.name = "size";
+  radio.value = key;
+  radio.defaultChecked = key === "auto";
+  choice.append(radio, node("span", label, "choice-card"));
+  byId("edit-size-options").append(choice);
+}
 
 function syncEditOther() {
   const other = editInput("relationship").value === "기타";
@@ -638,16 +674,48 @@ function syncEditOther() {
 }
 editInput("relationship").addEventListener("change", syncEditOther);
 
+async function showEditPreview(original = false) {
+  const sequence = ++editPreviewSequence;
+  const target = editTarget;
+  if (!target || !editDialog.open || editSave.disabled) return;
+  const draft = Object.fromEntries(new FormData(editForm));
+  editShowOriginal.setAttribute("aria-pressed", String(original));
+  byId("edit-preview-title").textContent = original ? "저장본 미리보기" : "수정본 미리보기";
+  try {
+    const plan = original ? await target.original
+      : await planLetter({ ...draft, nameMatchesRoster: matchesRosterName(roster, draft) }, measureRoot);
+    if (!plan || sequence !== editPreviewSequence || editTarget !== target || !editDialog.open) return;
+    editPreview.update(plan);
+    byId("edit-preview-caption").textContent = plan.format.layout.label + " · 1장 · 본문 " + bodySizeLabel(plan.format);
+  } catch {
+    if (sequence === editPreviewSequence) byId("edit-preview-caption").textContent = "미리보기를 불러오지 못했습니다.";
+  }
+}
+
+editForm.addEventListener("input", () => {
+  if (editSave.disabled) return;
+  editPreviewSequence += 1;
+  clearTimeout(editPreviewTimer);
+  editPreviewTimer = setTimeout(() => showEditPreview(), 75);
+});
+editShowOriginal.addEventListener("click", () => {
+  clearTimeout(editPreviewTimer);
+  showEditPreview(editShowOriginal.getAttribute("aria-pressed") !== "true");
+});
+
 on("letter-edit-open", "click", () => {
   const record = currentLetter();
   if (responseSource?.kind !== "cloud" || !record || viewedVersion) return;
   const entries = savedFormConfig();
-  editTarget = { record, entries };
+  const target = { record, entries };
+  editTarget = target;
   const draft = styled(record);
   editForm.reset();
   for (const input of editForm.elements) {
-    if (input.name) input.value = draft[input.name] ?? "";
+    if (input.name && input.type !== "radio") input.value = draft[input.name] ?? "";
   }
+  const originalSize = LETTER_SIZES.find(({ key }) => key === record.size) ?? LETTER_SIZES[0];
+  editInput("size").value = originalSize.key;
   for (const name of ["classroom", "number"]) {
     const required = Boolean((entries ?? record.formEntries ?? DEFAULT_ENTRIES)[name]);
     byId("edit-" + name + "-field").hidden = !required && !record[name];
@@ -655,7 +723,20 @@ on("letter-edit-open", "click", () => {
   }
   syncEditOther();
   setStatus("letter-edit-status");
+  byId("edit-original-size").textContent = "저장된 비율 · " + originalSize.label;
+  byId("edit-preview-caption").textContent = "";
+  editShowOriginal.disabled = true;
   editDialog.showModal();
+  target.original = planLetter({ ...record, nameMatchesRoster: matchesRosterName(roster, record) }, measureRoot)
+    .then((plan) => {
+      if (editTarget === target && editDialog.open) {
+        byId("edit-original-size").textContent = "저장된 비율 · " +
+          (originalSize.key === "auto" ? "자동 (" + plan.format.layout.label + ")" : originalSize.label);
+        editShowOriginal.disabled = false;
+      }
+      return plan;
+    }).catch(() => null);
+  showEditPreview();
 });
 
 on("letter-delete-open", "click", () => {
@@ -673,7 +754,10 @@ for (const [dialog, action] of [[editDialog, editSave], [deleteDialog, deleteCon
   dialog.addEventListener("cancel", (event) => { if (action.disabled) event.preventDefault(); });
 }
 editDialog.addEventListener("close", () => {
+  clearTimeout(editPreviewTimer);
+  editPreviewSequence += 1;
   editTarget = undefined;
+  editPreview.pageFrame.replaceChildren();
   editForm.reset();
 });
 deleteDialog.addEventListener("close", () => {
@@ -765,7 +849,6 @@ function lockTeacher(message = "") {
   byId("column-fields").replaceChildren();
   byId("print-root").replaceChildren();
   byId("teacher-preview-stage").querySelector(".preview-page-frame")?.replaceChildren();
-  teacherPreview.layout = null;
   loadLetters([], undefined);
   byId("teacher-password").value = "";
   byId("teacher-login").hidden = false;

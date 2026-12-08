@@ -8,13 +8,22 @@ export const LETTER_LAYOUTS = [
 ];
 
 const A4 = LETTER_LAYOUTS.at(-1);
-export const DENSE_A4 = { ...A4, key: "a4-dense", ornamentScale: .61, gap: 3.2, side: "9%", lineHeight: 1.44 };
 const MIN_COMPACT_BODY_PT = 15.5;
 const SOURCE_WIDTH = 1055;
 const SOURCE_HEIGHT = 1491;
 
 export function chooseLetterFormat(fitsAtSize) {
   return LETTER_LAYOUTS.slice(0, -1).find((format) => fitsAtSize(format, MIN_COMPACT_BODY_PT)) ?? A4;
+}
+
+export function compactLetterFormat(layout, tight = false) {
+  return {
+    ...layout,
+    ornamentScale: layout.ornamentScale * (tight ? .43 : .66),
+    gap: tight ? 1.25 : 2.3,
+    side: tight ? "8%" : "9%",
+    lineHeight: tight ? 1.23 : 1.43,
+  };
 }
 
 export function artworkGrid(paper, layout, sourceWidth = SOURCE_WIDTH, sourceHeight = SOURCE_HEIGHT) {
@@ -27,8 +36,8 @@ export function artworkGrid(paper, layout, sourceWidth = SOURCE_WIDTH, sourceHei
   const sourceY = [0, Math.round(top * sourceHeight), Math.round((1 - bottom) * sourceHeight), sourceHeight];
 
   // Keep the illustrations in the corners proportional while the empty center changes size.
-  // The sky motif spans the whole edge, so retain its original width across each strip.
-  const scale = paper.key === "sky" ? 1 : layout.ornamentScale;
+  // The sky has no corner columns. Its full-width strips can still get shorter on compact layouts.
+  const scale = layout.ornamentScale;
   const targetX = [0, Math.round(sourceX[1] * scale), width - Math.round((sourceWidth - sourceX[2]) * scale), width];
   const targetY = [0, Math.round(sourceY[1] * scale), height - Math.round((sourceHeight - sourceY[2]) * scale), height];
   return { sourceX, sourceY, targetX, targetY, width, height, artHeightMm };
@@ -87,7 +96,7 @@ async function redrawPaper(paper, layout, original) {
 
 export async function artworkFor(paper, layout) {
   const original = paperArt(paper.key);
-  const key = paper.key + "/" + layout.key;
+  const key = paper.key + "/" + layout.key + "/" + layout.ornamentScale;
   if (!arranged.has(key)) {
     arranged.set(key, redrawPaper(paper, layout, original).catch(() => {
       arranged.delete(key);

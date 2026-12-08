@@ -28,6 +28,12 @@ export const PAPERS = [
 
 export const DEFAULT_FONT = "gowun-batang";
 export const DEFAULT_PAPER = "petal";
+export const LETTER_SIZES = [
+  { key: "auto", label: "자동" },
+  { key: "square", label: "1:1" },
+  { key: "portrait", label: "3:4" },
+  { key: "a4", label: "A4" },
+];
 
 export const FIELD_DEFS = [
   { key: "studentId", label: "학생 학번", marker: "연결학번", aliases: ["학생학번", "학번", "학생번호", "학년반번호", "학급번호"] },
@@ -42,6 +48,7 @@ export const FIELD_DEFS = [
 ];
 export const CSV_FIELDS = [...FIELD_DEFS,
   { key: "recipient", label: "받는 이", aliases: ["받는이", "받는분", "받는사람", "수신인", "편지첫줄"] },
+  { key: "size", label: "편지 크기", aliases: ["편지크기", "편지비율", "편지지크기", "편지지비율"] },
   { key: "timestamp", label: "타임스탬프", aliases: ["타임스탬프", "timestamp", "제출시각", "제출시간"] },
 ];
 
@@ -138,7 +145,7 @@ export function decodeConfig(fragment) {
 const META_START = "\n\n〈편지 양식〉\n";
 const META_END = "\n〈/편지 양식〉";
 const META_LABELS = Object.freeze({
-  sender: "보내는 분", font: "글꼴", paper: "편지지", otherRelationship: "기타 관계", recipient: "받는 이",
+  sender: "보내는 분", font: "글꼴", paper: "편지지", otherRelationship: "기타 관계", recipient: "받는 이", size: "편지 크기",
 });
 
 export function splitLetter(value) {
@@ -162,6 +169,7 @@ export function formPayload(letter, entries, otherMode = "literal") {
     ...letter,
     font: FONTS.find(({ key }) => key === letter.font)?.title,
     paper: PAPERS.find(({ key }) => key === letter.paper)?.title,
+    size: letter.size === "auto" ? "" : LETTER_SIZES.find(({ key }) => key === letter.size)?.label,
   };
   const useOther = values.relationship === "기타" && values.otherRelationship;
   if (!useOther) delete values.otherRelationship;
@@ -280,6 +288,7 @@ export function lettersFromRows(rows, columns) {
       body: body.body,
       font: canonicalStyle(get("font").trim() || body.font, FONTS, DEFAULT_FONT),
       paper: canonicalStyle(get("paper").trim() || body.paper, PAPERS, DEFAULT_PAPER),
+      size: LETTER_SIZES.find(({ key, label }) => [key, label].includes(oneLine(get("size") || body.size)))?.key ?? "auto",
     }];
   });
 }

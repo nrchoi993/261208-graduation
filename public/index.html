@@ -55,7 +55,7 @@
             짧은 한두 문장이라도 학부모님의 진심이 담긴 말이면 우리 아이들에게 큰 힘이 될 것입니다.</p>
           <p>보내 주신 편지는 예쁜 편지지에 인쇄해 졸업을 맞는 자녀에게 개별적으로 전하겠습니다.</p>
           <p>아이의 졸업을 따뜻한 마음으로 함께 축하해 주셔서 감사합니다.</p>
-          <p>3학년 담임교사 최나래 올림</p>
+          <p>3학년 4반 담임교사 최나래 올림</p>
         </div>
       </details>
 
@@ -121,6 +121,7 @@
           </div>
           <div class="preview-stage" id="parent-preview-stage"></div>
           <p class="hint preview-tip" id="parent-preview-tip"></p>
+          <a class="button quiet preview-return" href="#submit-letter">작성·제출로 돌아가기</a>
         </aside>
       </div>
     </main>
@@ -274,6 +275,7 @@
               </label>
               <div class="actions teacher-print">
                 <button class="button primary" id="print-current" type="button">현재 편지 출력 / PDF</button>
+                <button class="button quiet" id="save-png" type="button">PNG 저장</button>
               </div>
               <p id="print-status" class="status" role="status"></p>
               <p class="hint preview-tip" id="teacher-preview-tip">편지지 크기 그대로 PDF로 저장하거나 A4에 배치해 출력할 수 있습니다.</p>
@@ -351,25 +353,42 @@
         </div>
         <p class="hint">수정 전 내용은 버전 기록에 남습니다. 수정본은 Google 설문에 새 응답으로 추가됩니다.</p>
         <form id="letter-edit-form" class="letter-edit-form">
-          <div class="edit-field-grid">
-            <label>학생 학번 <input name="studentId" maxlength="20" inputmode="numeric" required></label>
-            <label>학생 이름 <input name="studentName" maxlength="35" required></label>
-            <label id="edit-classroom-field" hidden>반 <input name="classroom" maxlength="20"></label>
-            <label id="edit-number-field" hidden>번호 <input name="number" maxlength="12"></label>
+          <div class="letter-edit-fields">
+            <div class="edit-field-grid">
+              <label>학생 학번 <input name="studentId" maxlength="20" inputmode="numeric" required></label>
+              <label>학생 이름 <input name="studentName" maxlength="35" required></label>
+              <label id="edit-classroom-field" hidden>반 <input name="classroom" maxlength="20"></label>
+              <label id="edit-number-field" hidden>번호 <input name="number" maxlength="12"></label>
+            </div>
+            <div class="edit-field-grid">
+              <label>학생과의 관계 <select name="relationship" required></select></label>
+              <label id="edit-other-field" hidden>관계 직접 입력 <input name="otherRelationship" maxlength="50"></label>
+            </div>
+            <label>받는 이 <span class="optional">선택</span> <input name="recipient" maxlength="80" placeholder="예: 사랑하는 ○○에게"></label>
+            <label>편지 내용 <textarea name="body" rows="7" maxlength="4000" class="note-paper" required></textarea></label>
+            <label>보내는 분 <input name="sender" maxlength="60" required></label>
+            <div class="edit-field-grid">
+              <label>글꼴 <select name="font" required></select></label>
+              <label>편지지 <select name="paper" required></select></label>
+            </div>
           </div>
-          <div class="edit-field-grid">
-            <label>학생과의 관계 <select name="relationship" required></select></label>
-            <label id="edit-other-field" hidden>관계 직접 입력 <input name="otherRelationship" maxlength="50"></label>
+          <section class="edit-format-preview" aria-labelledby="edit-preview-title">
+            <fieldset>
+              <legend>편지 비율</legend>
+              <div class="edit-size-options" id="edit-size-options"></div>
+            </fieldset>
+            <div class="edit-original">
+              <p id="edit-original-size" class="hint"></p>
+              <button class="button small quiet" id="edit-show-original" type="button" aria-pressed="false" disabled>저장본 보기</button>
+            </div>
+            <h3 id="edit-preview-title">수정본 미리보기</h3>
+            <p id="edit-preview-caption" class="hint"></p>
+            <div id="edit-preview-stage" class="preview-stage"></div>
+          </section>
+          <div class="edit-form-footer">
+            <p id="letter-edit-status" class="status" role="status"></p>
+            <div class="actions"><button class="button primary" id="letter-edit-save" type="submit">수정본 저장</button></div>
           </div>
-          <label>받는 이 <span class="optional">선택</span> <input name="recipient" maxlength="80" placeholder="예: 사랑하는 ○○에게"></label>
-          <label>편지 내용 <textarea name="body" rows="7" maxlength="4000" class="note-paper" required></textarea></label>
-          <label>보내는 분 <input name="sender" maxlength="60" required></label>
-          <div class="edit-field-grid">
-            <label>글꼴 <select name="font" required></select></label>
-            <label>편지지 <select name="paper" required></select></label>
-          </div>
-          <p id="letter-edit-status" class="status" role="status"></p>
-          <div class="actions"><button class="button primary" id="letter-edit-save" type="submit">수정본 저장</button></div>
         </form>
       </div>
     </dialog>

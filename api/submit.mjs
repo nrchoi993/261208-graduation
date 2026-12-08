@@ -39,6 +39,7 @@ export default {
         }
         const current = await readOwnedLetter(reference);
         if (!current) return missing();
+        letter.size = current.letter.size ?? "auto";
         const saved = await updateLetter(current, payload.revision, letter, entries, "parent");
         if (saved === "conflict") return json(409, { ok: false, code: "conflict" });
         return saved ? done(saved, true) : missing();

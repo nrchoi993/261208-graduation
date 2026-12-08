@@ -1,4 +1,4 @@
-import { FONTS, PAPERS, RELATIONSHIPS } from "../public/model.mjs";
+import { FONTS, LETTER_SIZES, PAPERS, RELATIONSHIPS } from "../public/model.mjs";
 import { deliverLetter } from "./google-forms.mjs";
 import { updateGoogleStatus } from "./store.mjs";
 
@@ -18,7 +18,9 @@ export function validLetter(value, entries) {
   if (value.relationship !== "기타") letter.otherRelationship = "";
   if (typeof value.body !== "string" || !value.body.trim() || value.body.length > 4000) return null;
   if (!FONTS.some(({ key }) => key === value.font) || !PAPERS.some(({ key }) => key === value.paper)) return null;
-  return { ...letter, relationship: value.relationship, body: value.body, font: value.font, paper: value.paper };
+  const size = value.size ?? "auto";
+  if (!LETTER_SIZES.some(({ key }) => key === size)) return null;
+  return { ...letter, relationship: value.relationship, body: value.body, font: value.font, paper: value.paper, size };
 }
 
 export async function mirrorLetter(record) {
